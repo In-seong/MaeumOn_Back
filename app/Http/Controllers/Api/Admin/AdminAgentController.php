@@ -15,6 +15,7 @@ use App\Models\CorporateInquiry;
 use App\Models\Customer;
 use App\Models\CustomerAssignment;
 use App\Models\CustomerStatus;
+use App\Models\Memo;
 use App\Models\InsuranceClaim;
 use App\Models\Reminder;
 use App\Models\SatisfactionSurvey;
@@ -526,7 +527,7 @@ class AdminAgentController extends Controller
                 ->whereIn('customer_id', $validCustomerIds)
                 ->update(['assignee_agent_id' => $toAgentId]);
 
-            // 13. 재배분 이력 기록
+            // 13. 재배분 이력 기록 + 이관 메모
             $now = now();
             foreach ($validCustomerIds as $customerId) {
                 CustomerAssignment::create([
@@ -537,6 +538,16 @@ class AdminAgentController extends Controller
                     'assignment_date' => $now->toDateString(),
                     'notes' => "재배분: {$fromAgent->name} → {$toAgent->name}",
                     'created_by_id' => $adminId,
+                ]);
+
+                Memo::create([
+                    'customer_id' => $customerId,
+                    'author_id' => $adminId,
+                    'author_type' => 'ADMIN',
+                    'title' => '고객 이관',
+                    'content' => "담당 설계사 변경: {$fromAgent->name} → {$toAgent->name}",
+                    'category' => '이관',
+                    'memo_date' => $now->toDateString(),
                 ]);
             }
 
