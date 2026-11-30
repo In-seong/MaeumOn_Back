@@ -69,6 +69,10 @@ use App\Http\Controllers\Api\Admin\AdminSettingController;
 use App\Http\Controllers\Api\Admin\AdminReservationController;
 use App\Http\Controllers\Api\Admin\AdminBannerController;
 use App\Http\Controllers\Api\Admin\AdminPopupNoticeController;
+use App\Http\Controllers\Api\Admin\AdminPartnerController;
+use App\Http\Controllers\Api\Admin\AdminPartnerBannerController;
+use App\Http\Controllers\Api\Admin\AdminBannerSubmissionController;
+use App\Http\Controllers\Api\Agent\AgentPartnerBannerController;
 use App\Http\Controllers\Api\Admin\AdminBranchController;
 use App\Http\Controllers\Api\Admin\AdminAccountController;
 use App\Http\Controllers\Api\Admin\AdminMaintenanceTaskController;
@@ -401,10 +405,30 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::get('/inquiries', [AdminInquiryController::class, 'index']);
         Route::get('/inquiries/{id}', [AdminInquiryController::class, 'show']);
         Route::put('/inquiries/{id}/answer', [AdminInquiryController::class, 'answer']);
+
+        // 협력업체 관리
+        Route::get('/partners', [AdminPartnerController::class, 'index']);
+        Route::post('/partners', [AdminPartnerController::class, 'store']);
+        Route::put('/partners/{id}', [AdminPartnerController::class, 'update']);
+        Route::delete('/partners/{id}', [AdminPartnerController::class, 'destroy']);
+
+        // 협력업체 배너 관리
+        Route::get('/partner-banners', [AdminPartnerBannerController::class, 'index']);
+        Route::post('/partner-banners', [AdminPartnerBannerController::class, 'store']);
+        Route::post('/partner-banners/{id}', [AdminPartnerBannerController::class, 'update']);
+        Route::delete('/partner-banners/{id}', [AdminPartnerBannerController::class, 'destroy']);
+
+        // 수집 DB (상담 신청) 조회
+        Route::get('/banner-submissions', [AdminBannerSubmissionController::class, 'index']);
+        Route::get('/banner-submissions/{id}', [AdminBannerSubmissionController::class, 'show']);
     });
 
     // 설계사 API
     Route::prefix('agent')->middleware('role:AGENT')->group(function () {
+        // 협력업체 배너
+        Route::get('/partner-banners/active', [AgentPartnerBannerController::class, 'activeBanners']);
+        Route::post('/banner-submissions', [AgentPartnerBannerController::class, 'submit']);
+
         // 팝업 공지 (활성 항목만)
         Route::get('/popup-notices/active', function () {
             return response()->json([
