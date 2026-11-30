@@ -1345,6 +1345,7 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 | 2026-11-13 | agent에 birthday_alarm_enabled TINYINT(1) NOT NULL DEFAULT 1 추가 — 설계사별 생일 알림 수신 on/off |
 | 2026-11-13 | maintenance_tasks에 status_reason TEXT NULL 추가 — 태스크 답변/메모/보류 사유 |
 | 2026-11-28 | contract에 product_category VARCHAR(20) NULL 추가 — 상품군 (보장성/운전자/실손/종신/화재) |
+| 2026-11-30 | partner에 account_id 연결 (PARTNER 계정). Admin.admin_role PARTNER 역할 활용: 로그인 시 자기 partner_id 배너/신청건만 조회. Admin 모델에 partner() 관계 추가 |
 
 ---
 
