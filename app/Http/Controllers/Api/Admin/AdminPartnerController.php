@@ -9,17 +9,27 @@ use Illuminate\Http\Request;
 
 class AdminPartnerController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $partners = Partner::withCount('banners', 'submissions')
-            ->orderByDesc('partner_id')
-            ->get();
+        $admin = $request->user()->admin;
 
-        return response()->json(['data' => $partners]);
+        $query = Partner::withCount('banners', 'submissions')
+            ->orderByDesc('partner_id');
+
+        if ($admin && $admin->isPartner()) {
+            $query->where('account_id', $request->user()->account_id);
+        }
+
+        return response()->json(['data' => $query->get()]);
     }
 
     public function store(Request $request): JsonResponse
     {
+        $admin = $request->user()->admin;
+        if ($admin && $admin->isPartner()) {
+            return response()->json(['message' => '권한이 없습니다.'], 403);
+        }
+
         $request->validate([
             'name' => 'required|string|max:100',
             'contact_name' => 'nullable|string|max:50',
@@ -41,6 +51,11 @@ class AdminPartnerController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
+        $admin = $request->user()->admin;
+        if ($admin && $admin->isPartner()) {
+            return response()->json(['message' => '권한이 없습니다.'], 403);
+        }
+
         $partner = Partner::findOrFail($id);
 
         $request->validate([
@@ -63,8 +78,13 @@ class AdminPartnerController extends Controller
         return response()->json(['data' => $partner]);
     }
 
-    public function destroy(int $id): JsonResponse
+    public function destroy(Request $request, int $id): JsonResponse
     {
+        $admin = $request->user()->admin;
+        if ($admin && $admin->isPartner()) {
+            return response()->json(['message' => '권한이 없습니다.'], 403);
+        }
+
         $partner = Partner::findOrFail($id);
         $partner->delete();
 

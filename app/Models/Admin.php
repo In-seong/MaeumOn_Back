@@ -34,6 +34,16 @@ class Admin extends Model
         return $this->admin_role === 'SUPER';
     }
 
+    public function isPartner(): bool
+    {
+        return $this->admin_role === 'PARTNER';
+    }
+
+    public function partner(): BelongsTo
+    {
+        return $this->belongsTo(Partner::class, 'account_id', 'account_id');
+    }
+
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id', 'branch_id');

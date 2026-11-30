@@ -65,6 +65,9 @@ class AuthController extends Controller
             $account->load('agent');
         } elseif ($account->role === 'ADMIN') {
             $account->load('admin.branch');
+            if ($account->admin && $account->admin->isPartner()) {
+                $account->admin->load('partner');
+            }
         } else {
             $account->load('customer');
         }
@@ -130,6 +133,9 @@ class AuthController extends Controller
             $account->load('agent');
         } elseif ($account->role === 'ADMIN') {
             $account->load('admin.branch');
+            if ($account->admin && $account->admin->isPartner()) {
+                $account->admin->load('partner');
+            }
         } else {
             $account->load('customer');
         }

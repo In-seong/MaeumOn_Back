@@ -4,11 +4,20 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\BannerSubmission;
+use App\Models\Partner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class AdminBannerSubmissionController extends Controller
 {
+    private function getPartnerIdForPartnerRole(Request $request): ?int
+    {
+        $admin = $request->user()->admin;
+        if (!$admin || !$admin->isPartner()) return null;
+        $partner = Partner::where('account_id', $request->user()->account_id)->first();
+        return $partner?->partner_id;
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = BannerSubmission::with([
@@ -16,7 +25,10 @@ class AdminBannerSubmissionController extends Controller
             'partnerBanner:partner_banner_id,title',
         ])->orderByDesc('created_at');
 
-        if ($request->filled('partner_id')) {
+        $partnerId = $this->getPartnerIdForPartnerRole($request);
+        if ($partnerId !== null) {
+            $query->where('partner_id', $partnerId);
+        } elseif ($request->filled('partner_id')) {
             $query->where('partner_id', $request->partner_id);
         }
 
@@ -45,13 +57,18 @@ class AdminBannerSubmissionController extends Controller
         return response()->json(['data' => $submissions]);
     }
 
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         $submission = BannerSubmission::with([
             'partner:partner_id,name',
             'partnerBanner:partner_banner_id,title',
             'agent:agent_id,name,phone',
         ])->findOrFail($id);
+
+        $partnerId = $this->getPartnerIdForPartnerRole($request);
+        if ($partnerId !== null && $submission->partner_id !== $partnerId) {
+            return response()->json(['message' => '권한이 없습니다.'], 403);
+        }
 
         return response()->json(['data' => $submission]);
     }
