@@ -1,8 +1,8 @@
 # MaeumOn DB 스키마 (운영 기준)
 
-> **최종 업데이트**: 2026-11-26
+> **최종 업데이트**: 2026-11-30
 > **DB**: MySQL (MariaDB)
-> **총 테이블**: 74개 (비즈니스 65개 + Laravel 시스템 9개)
+> **총 테이블**: 77개 (비즈니스 68개 + Laravel 시스템 9개)
 
 ---
 
@@ -31,6 +31,7 @@
 24. [유지보수 요청](#24-유지보수-요청) — maintenance_tasks
 23. [시상안](#23-시상안) — award_plans
 25. [숨은 보험금 찾기](#25-숨은-보험금-찾기) — unclaimed_session, unclaimed_result, unclaimed_consent
+26. [협력업체 배너](#26-협력업체-배너) — partner, partner_banner, banner_submission
 
 ---
 
@@ -1458,7 +1459,8 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 | 컬럼 | 타입 | NULL | Default | 비고 |
 |------|------|------|---------|------|
 | branch_id | int(11) | YES | NULL | FK → branch.branch_id. NULL = 슈퍼 관리자 |
-| admin_role | enum('SUPER','BRANCH') | NO | 'BRANCH' | 관리자 역할 구분 |
+| admin_role | enum('SUPER','BRANCH','PARTNER') | NO | 'BRANCH' | 관리자 역할 구분 |
+| partner_id | int(11) | YES | NULL | FK → partner.partner_id. PARTNER 역할 시 |
 
 ### notice 테이블 추가 컬럼
 
@@ -1718,3 +1720,68 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 **인덱스**: `idx_agent_inquiry_agent` (agent_id), `idx_agent_inquiry_status` (status), `idx_agent_inquiry_created` (created_at)
 **Model**: `App\Models\AgentInquiry` ✅
 **변경 이력**: 2026-11-18 #36 문의하기 기능 신규 추가
+
+---
+
+## 26. 협력업체 배너
+
+### partner
+
+협력업체 정보. 배너 광고를 등록하는 외부 업체.
+
+| 컬럼 | 타입 | NULL | Key | Default | 비고 |
+|------|------|------|-----|---------|------|
+| partner_id | int(11) | NO | PRI | auto_increment | |
+| name | varchar(100) | NO | | | 업체명 |
+| contact_name | varchar(50) | YES | | NULL | 담당자명 |
+| contact_phone | varchar(20) | YES | | NULL | 담당자 연락처 |
+| callback_phone | varchar(20) | YES | | NULL | 완료 화면 전화번호 |
+| account_id | int(11) | YES | MUL | NULL | → account FK (PARTNER 로그인용) |
+| is_active | tinyint(1) | NO | | 1 | |
+| created_at | timestamp | YES | | CURRENT_TIMESTAMP | |
+| updated_at | timestamp | YES | | CURRENT_TIMESTAMP ON UPDATE | |
+
+**인덱스**: `idx_partner_account` (account_id), `idx_partner_active` (is_active)
+**Model**: `App\Models\Partner` ✅
+**변경 이력**: 2026-11-30 협력업체 배너 광고 기능 신규 추가
+
+### partner_banner
+
+협력업체 배너 이미지. S3 저장, temporaryUrl(24h) 반환.
+
+| 컬럼 | 타입 | NULL | Key | Default | 비고 |
+|------|------|------|-----|---------|------|
+| partner_banner_id | int(11) | NO | PRI | auto_increment | |
+| partner_id | int(11) | NO | MUL | | FK → partner.partner_id (CASCADE) |
+| title | varchar(200) | NO | | | 배너 제목 |
+| image_path | varchar(500) | YES | | NULL | S3 경로 |
+| sort_order | int(11) | NO | | 0 | 정렬 순서 |
+| is_active | tinyint(1) | NO | | 1 | |
+| start_date | date | YES | | NULL | 노출 시작일 |
+| end_date | date | YES | | NULL | 노출 종료일 |
+| created_at | timestamp | YES | | CURRENT_TIMESTAMP | |
+| updated_at | timestamp | YES | | CURRENT_TIMESTAMP ON UPDATE | |
+
+**인덱스**: `idx_pb_partner` (partner_id), `idx_pb_active_dates` (is_active, start_date, end_date)
+**Model**: `App\Models\PartnerBanner` ✅ — `scopeActive()` 메서드로 활성+날짜 필터, `image_url` appended attribute
+**변경 이력**: 2026-11-30 협력업체 배너 광고 기능 신규 추가
+
+### banner_submission
+
+상담 신청 (수집 DB). 설계사가 배너 클릭 → 유형별 폼 제출 시 저장.
+
+| 컬럼 | 타입 | NULL | Key | Default | 비고 |
+|------|------|------|-----|---------|------|
+| submission_id | int(11) | NO | PRI | auto_increment | |
+| partner_banner_id | int(11) | NO | MUL | | FK → partner_banner (CASCADE) |
+| partner_id | int(11) | NO | MUL | | FK → partner (CASCADE) |
+| agent_id | char(8) | NO | MUL | | → agent.agent_id |
+| agent_name | varchar(50) | NO | | | 담당 설계사명 |
+| agent_phone | varchar(20) | NO | | | 설계사 연락처 |
+| category | enum('교통사고','산재사고','상해','질병') | NO | MUL | | 사고 유형 |
+| form_data | json | NO | | | 유형별 가변 필드 (사고일, 부상명 등) |
+| created_at | timestamp | YES | MUL | CURRENT_TIMESTAMP | timestamps=false (created_at만) |
+
+**인덱스**: `idx_bs_partner` (partner_id), `idx_bs_banner` (partner_banner_id), `idx_bs_agent` (agent_id), `idx_bs_category` (category), `idx_bs_created` (created_at)
+**Model**: `App\Models\BannerSubmission` ✅ — form_data cast to array
+**변경 이력**: 2026-11-30 협력업체 배너 광고 기능 신규 추가
