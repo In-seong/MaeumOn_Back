@@ -554,15 +554,6 @@ class ClaimController extends Controller
         // 목록에서 S3 접근하는 appends 제거 (성능 최적화)
         $claims->getCollection()->each(fn($c) => $c->setAppends([]));
 
-        $isPartner = $request->user()->admin?->isPartner();
-        if ($isPartner) {
-            $claims->getCollection()->each(function ($claim) {
-                if ($claim->customer) {
-                    $claim->customer->phone = $this->maskPhone($claim->customer->phone);
-                }
-            });
-        }
-
         return response()->json([
             'success' => true,
             'data' => $claims,
@@ -603,22 +594,6 @@ class ClaimController extends Controller
             $numericFax = $rawFax ? preg_replace('/[^0-9]/', '', $rawFax) : '';
             $data['company_fax_number'] = $rawFax;
             $data['company_fax_valid'] = strlen($numericFax) >= 8;
-        }
-
-        $isPartner = $request->user()->admin?->isPartner();
-        if ($isPartner) {
-            if (isset($data['customer']['phone'])) {
-                $data['customer']['phone'] = $this->maskPhone($data['customer']['phone']);
-            }
-            if (isset($data['field_values'])) {
-                foreach ($data['field_values'] as &$fv) {
-                    $code = strtoupper($fv['form_field']['standard_field_code'] ?? '');
-                    if (in_array($code, ['INSURED_RRN', 'BENEFICIARY_RRN', 'INSURED_PHONE', 'BENEFICIARY_PHONE'])) {
-                        $fv['field_value'] = $this->maskFieldValue($code, $fv['field_value'] ?? '');
-                    }
-                }
-                unset($fv);
-            }
         }
 
         return response()->json([
@@ -700,29 +675,6 @@ class ClaimController extends Controller
                 Storage::disk('s3')->delete($file);
             }
         }
-    }
-
-    private function maskPhone(?string $phone): string
-    {
-        if (!$phone) return '';
-        $digits = preg_replace('/\D/', '', $phone);
-        if (strlen($digits) >= 8) {
-            return substr($digits, 0, 3) . '-****-' . substr($digits, -4);
-        }
-        return '***-****-****';
-    }
-
-    private function maskFieldValue(string $code, string $value): string
-    {
-        if (!$value) return '';
-        if (in_array($code, ['INSURED_RRN', 'BENEFICIARY_RRN'])) {
-            $clean = str_replace('-', '', $value);
-            if (strlen($clean) >= 7) {
-                return substr($clean, 0, 6) . '-' . substr($clean, 6, 1) . '******';
-            }
-            return $value;
-        }
-        return $this->maskPhone($value);
     }
 
     private const ACCOUNT_SKIP_CODES = ['BANK_NAME', 'ACCOUNT_NUMBER', 'ACCOUNT_HOLDER', 'ACCOUNT_HOLDER_RRN'];
