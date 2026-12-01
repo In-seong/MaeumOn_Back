@@ -32,7 +32,7 @@ class AdminAccountController extends Controller
             });
         }
 
-        if ($request->has('admin_role') && in_array($request->admin_role, ['SUPER', 'BRANCH'])) {
+        if ($request->has('admin_role') && in_array($request->admin_role, ['SUPER', 'BRANCH', 'PARTNER'])) {
             $query->where('admin_role', $request->admin_role);
         }
 
@@ -60,11 +60,11 @@ class AdminAccountController extends Controller
             'email' => 'nullable|email|max:100',
             'department' => 'nullable|string|max:50',
             'position' => 'nullable|string|max:50',
-            'admin_role' => 'required|in:SUPER,BRANCH',
+            'admin_role' => 'required|in:SUPER,BRANCH,PARTNER',
             'branch_id' => 'required_if:admin_role,BRANCH|nullable|integer|exists:branch,branch_id',
         ]);
 
-        if ($validated['admin_role'] === 'SUPER' && !empty($validated['branch_id'])) {
+        if (in_array($validated['admin_role'], ['SUPER', 'PARTNER']) && !empty($validated['branch_id'])) {
             $validated['branch_id'] = null;
         }
 
@@ -127,7 +127,7 @@ class AdminAccountController extends Controller
             'email' => 'nullable|email|max:100',
             'department' => 'nullable|string|max:50',
             'position' => 'nullable|string|max:50',
-            'admin_role' => 'sometimes|in:SUPER,BRANCH',
+            'admin_role' => 'sometimes|in:SUPER,BRANCH,PARTNER',
             'branch_id' => 'nullable|integer|exists:branch,branch_id',
         ]);
 
@@ -136,7 +136,7 @@ class AdminAccountController extends Controller
         }
 
         $role = $validated['admin_role'] ?? $admin->admin_role;
-        if ($role === 'SUPER') {
+        if (in_array($role, ['SUPER', 'PARTNER'])) {
             $validated['branch_id'] = null;
         }
 
