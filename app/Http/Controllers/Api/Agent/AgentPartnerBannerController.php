@@ -32,12 +32,13 @@ class AgentPartnerBannerController extends Controller
 
         $banner = PartnerBanner::findOrFail($request->partner_banner_id);
 
-        $agent = $request->user();
+        $account = $request->user();
+        $agent = $account->agent;
 
         $submission = BannerSubmission::create([
             'partner_banner_id' => $banner->partner_banner_id,
             'partner_id' => $banner->partner_id,
-            'agent_id' => $agent->agent_id,
+            'agent_id' => $agent?->agent_id,
             'agent_name' => $request->agent_name,
             'agent_phone' => $request->agent_phone,
             'category' => $request->category,
