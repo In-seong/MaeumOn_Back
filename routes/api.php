@@ -415,7 +415,7 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         // 협력업체 배너 관리
         Route::get('/partner-banners', [AdminPartnerBannerController::class, 'index']);
         Route::post('/partner-banners', [AdminPartnerBannerController::class, 'store']);
-        Route::post('/partner-banners/{id}', [AdminPartnerBannerController::class, 'update']);
+        Route::match(['post', 'put'], '/partner-banners/{id}', [AdminPartnerBannerController::class, 'update']);
         Route::delete('/partner-banners/{id}', [AdminPartnerBannerController::class, 'destroy']);
 
         // 수집 DB (상담 신청) 조회
