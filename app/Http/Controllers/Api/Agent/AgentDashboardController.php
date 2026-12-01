@@ -13,6 +13,7 @@ use App\Models\DisclosureObligation;
 use App\Models\ClaimRequest;
 use App\Models\InsuranceClaim;
 use App\Models\Notice;
+use App\Models\HospitalReservation;
 use App\Models\Notification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -147,6 +148,27 @@ class AgentDashboardController extends Controller
             ->whereNull('confirmed_at')
             ->count();
 
+        // 병원 예약 (에이전트 고객의 미처리 예약)
+        $hospitalReservations = 0;
+        try {
+            $customerPhones = Customer::where('agent_id', $agentId)
+                ->where('is_active', true)
+                ->whereNotNull('phone')
+                ->pluck('phone');
+            if ($customerPhones->isNotEmpty()) {
+                $hospitalReservations = HospitalReservation::whereIn('patient_phone', $customerPhones)
+                    ->where('status', 'pending')
+                    ->count();
+            }
+        } catch (\Throwable $e) {
+            $hospitalReservations = 0;
+        }
+
+        // 내 문의 (에이전트가 직접 생성한 미답변 상담)
+        $myInquiries = Consultation::where('created_by_id', $agentId)
+            ->where('consultation_status', 'pending')
+            ->count();
+
         // 4. DB 배분 내역 (미확인 건만, 최근 10건)
         $dbDistributions = CustomerAssignment::where('agent_id', $agentId)
             ->whereNull('confirmed_at')
@@ -239,6 +261,8 @@ class AgentDashboardController extends Controller
                     'incomplete_claims' => $incompleteClaims,
                     'pending_consultations' => $pendingConsultations,
                     'unconfirmed_assignments' => $unconfirmedAssignments,
+                    'hospital_reservations' => $hospitalReservations,
+                    'my_inquiries' => $myInquiries,
                 ],
                 'db_distributions' => $dbDistributions,
                 'customer_alerts' => $renewals->concat($birthdays)->sortBy('date')->values(),
