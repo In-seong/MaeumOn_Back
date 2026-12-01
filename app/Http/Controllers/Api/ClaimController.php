@@ -612,8 +612,8 @@ class ClaimController extends Controller
             }
             if (isset($data['field_values'])) {
                 foreach ($data['field_values'] as &$fv) {
-                    $code = $fv['form_field']['standard_field_code'] ?? '';
-                    if (in_array($code, ['resident_number', 'phone', 'insured_phone'])) {
+                    $code = strtoupper($fv['form_field']['standard_field_code'] ?? '');
+                    if (in_array($code, ['INSURED_RRN', 'BENEFICIARY_RRN', 'INSURED_PHONE', 'BENEFICIARY_PHONE'])) {
                         $fv['field_value'] = $this->maskFieldValue($code, $fv['field_value'] ?? '');
                     }
                 }
@@ -715,7 +715,7 @@ class ClaimController extends Controller
     private function maskFieldValue(string $code, string $value): string
     {
         if (!$value) return '';
-        if ($code === 'resident_number') {
+        if (in_array($code, ['INSURED_RRN', 'BENEFICIARY_RRN'])) {
             $clean = str_replace('-', '', $value);
             if (strlen($clean) >= 7) {
                 return substr($clean, 0, 6) . '-' . substr($clean, 6, 1) . '******';
