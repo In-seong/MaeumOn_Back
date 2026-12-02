@@ -1648,6 +1648,10 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 | total_unclaimed_amount | decimal(15,2) | YES | | 0 | 총 미청구 추정액 |
 | analyzed_at | datetime | YES | | NULL | 분석 완료 시각 |
 | notes | text | YES | | NULL | |
+| nts_insurance_data | json | YES | | NULL | 국세청 연말정산간소화 보험료/의료비 원본 데이터 |
+| nts_fetched_at | datetime | YES | | NULL | 국세청 데이터 조회 완료 시각 |
+| auth_login_type_level | varchar(10) | YES | | NULL | 간편인증 방식 (1:카카오,2:PASS 등) |
+| auth_telecom | varchar(10) | YES | | NULL | 통신사 코드 |
 | created_at | timestamp | YES | | NULL | |
 | updated_at | timestamp | YES | | NULL | |
 

@@ -29,12 +29,18 @@ class UnclaimedSession extends Model
         'total_unclaimed_amount',
         'analyzed_at',
         'notes',
+        'nts_insurance_data',
+        'nts_fetched_at',
+        'auth_login_type_level',
+        'auth_telecom',
     ];
 
     protected $casts = [
         'customer_birth_date' => 'date:Y-m-d',
         'analyzed_at' => 'datetime',
+        'nts_fetched_at' => 'datetime',
         'total_unclaimed_amount' => 'decimal:2',
+        'nts_insurance_data' => 'array',
     ];
 
     protected $hidden = [

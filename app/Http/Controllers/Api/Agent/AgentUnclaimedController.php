@@ -10,6 +10,7 @@ use App\Models\UnclaimedConsent;
 use App\Models\UnclaimedResult;
 use App\Models\UnclaimedSession;
 use App\Services\Codef\HiraMedicalInfoService;
+use App\Services\Codef\NtsYearEndTaxService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +21,7 @@ class AgentUnclaimedController extends Controller
 {
     public function __construct(
         private readonly HiraMedicalInfoService $hiraService,
+        private readonly NtsYearEndTaxService $ntsService,
     ) {}
     /**
      * GET /api/agent/unclaimed/sessions
@@ -283,7 +285,11 @@ class AgentUnclaimedController extends Controller
             ], 422);
         }
 
-        $session->update(['status' => 'fetching']);
+        $session->update([
+            'status' => 'fetching',
+            'auth_login_type_level' => $request->loginTypeLevel,
+            'auth_telecom' => $request->telecom,
+        ]);
 
         $defaults = HiraMedicalInfoService::defaultDateRange();
         $contextId = 'unclaimed_' . $session->session_id;
@@ -413,6 +419,93 @@ class AgentUnclaimedController extends Controller
             ->get();
 
         return response()->json(['success' => true, 'data' => $results]);
+    }
+
+    /**
+     * POST /api/agent/unclaimed/sessions/{sessionId}/fetch-nts
+     * 국세청 연말정산간소화 2-Way 인증 시작
+     */
+    public function startNtsFetch(Request $request, int $sessionId): JsonResponse
+    {
+        $session = $this->resolveSession($request, $sessionId);
+        if ($session instanceof JsonResponse) return $session;
+
+        $contextId = 'unclaimed_' . $session->session_id;
+
+        $loginTypeLevel = $session->auth_login_type_level;
+        $telecom = $session->auth_telecom;
+
+        if (!$loginTypeLevel || $telecom === null || $telecom === '') {
+            return response()->json([
+                'success' => false,
+                'message' => '인증 정보가 없습니다. 본인인증을 먼저 진행해주세요.',
+            ], 422);
+        }
+
+        $currentYear = (string) date('Y');
+
+        try {
+            $result = $this->ntsService->fetchYearEndTaxData(
+                [
+                    'customer_id' => $contextId,
+                    'loginType' => '5',
+                    'loginTypeLevel' => $loginTypeLevel,
+                    'userName' => $session->customer_name,
+                    'identity' => $session->customer_resident_number,
+                    'phoneNo' => $session->customer_phone,
+                    'telecom' => $telecom,
+                ],
+                $currentYear
+            );
+        } catch (\RuntimeException $e) {
+            return response()->json([
+                'success' => false,
+                'code' => 'NTS_FETCH_ERROR',
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        if ($result['two_way'] ?? false) {
+            Log::info('숨은보험금 NTS 2-Way 인증 시작', ['session_id' => $sessionId]);
+            return $this->buildCodefResponse($result);
+        }
+
+        if ($result['success'] && !empty($result['data'])) {
+            $this->storeNtsData($session, $result['data']);
+            return response()->json([
+                'success' => true,
+                'data' => ['session_id' => $session->session_id, 'nts_fetched' => true],
+                'message' => '국세청 데이터 수신 완료.',
+            ]);
+        }
+
+        return $this->buildCodefResponse($result);
+    }
+
+    /**
+     * POST /api/agent/unclaimed/sessions/{sessionId}/fetch-nts/confirm
+     * 국세청 2-Way 인증 확인
+     */
+    public function confirmNtsFetch(Request $request, int $sessionId): JsonResponse
+    {
+        $session = $this->resolveSession($request, $sessionId);
+        if ($session instanceof JsonResponse) return $session;
+
+        $contextId = 'unclaimed_' . $session->session_id;
+        $twoWayInput = $request->except(['is_confirm']);
+
+        $result = $this->ntsService->confirmYearEndTaxData($twoWayInput, $contextId);
+
+        if ($result['success'] && !empty($result['data'])) {
+            $this->storeNtsData($session, $result['data']);
+            return response()->json([
+                'success' => true,
+                'data' => ['session_id' => $session->session_id, 'nts_fetched' => true],
+                'message' => '국세청 인증이 완료되었습니다.',
+            ]);
+        }
+
+        return $this->buildCodefResponse($result);
     }
 
     /**
@@ -589,6 +682,21 @@ class AgentUnclaimedController extends Controller
         }
 
         return response()->json($response, $statusCode);
+    }
+
+    private function storeNtsData(UnclaimedSession $session, $codefData): void
+    {
+        $dataArray = is_array($codefData) ? $codefData : [];
+
+        $session->update([
+            'nts_insurance_data' => $dataArray,
+            'nts_fetched_at' => now(),
+        ]);
+
+        Log::info('NTS 연말정산간소화 데이터 저장', [
+            'session_id' => $session->session_id,
+            'items_count' => count($dataArray),
+        ]);
     }
 
     private function storeMedicalResults(UnclaimedSession $session, array $codefData, string $startDate, string $endDate): void

@@ -604,6 +604,8 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
             Route::post('/sessions/{sessionId}/signature', [AgentUnclaimedController::class, 'uploadSignature']);
             Route::post('/sessions/{sessionId}/fetch', [AgentUnclaimedController::class, 'startFetch']);
             Route::post('/sessions/{sessionId}/fetch/confirm', [AgentUnclaimedController::class, 'confirmFetch']);
+            Route::post('/sessions/{sessionId}/fetch-nts', [AgentUnclaimedController::class, 'startNtsFetch']);
+            Route::post('/sessions/{sessionId}/fetch-nts/confirm', [AgentUnclaimedController::class, 'confirmNtsFetch']);
             Route::post('/sessions/{sessionId}/analyze', [AgentUnclaimedController::class, 'analyze']);
             Route::get('/sessions/{sessionId}/results', [AgentUnclaimedController::class, 'results']);
             Route::post('/sessions/{sessionId}/cancel', [AgentUnclaimedController::class, 'cancel']);
