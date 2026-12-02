@@ -45,6 +45,7 @@ use App\Http\Controllers\Api\Admin\AdminConsultationController;
 use App\Http\Controllers\Api\Admin\AdminBatchClaimController;
 use App\Http\Controllers\Api\Admin\AdminFormDownloadController;
 use App\Http\Controllers\Api\Admin\AdminAwardPlanController;
+use App\Http\Controllers\Api\Admin\AdminUnclaimedController;
 use App\Http\Controllers\Api\Credit4uController;
 use App\Http\Controllers\Api\CustomerConsultationController;
 use App\Http\Controllers\Api\FcmTokenController;
@@ -276,6 +277,15 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::get('/notifications/received', [AdminNotificationController::class, 'received']);
         Route::put('/notifications/read-all', [AdminNotificationController::class, 'markAllAsRead']);
         Route::put('/notifications/{id}/read', [AdminNotificationController::class, 'markAsRead']);
+
+        // 숨은보험금 관리
+        Route::prefix('unclaimed')->group(function () {
+            Route::get('/sessions', [AdminUnclaimedController::class, 'index']);
+            Route::get('/sessions/{sessionId}', [AdminUnclaimedController::class, 'show']);
+            Route::put('/sessions/{sessionId}/assign-agent', [AdminUnclaimedController::class, 'assignAgent']);
+            Route::put('/results/{resultId}/status', [AdminUnclaimedController::class, 'updateResultStatus']);
+            Route::get('/statistics', [AdminUnclaimedController::class, 'statistics']);
+        });
 
         // 동의서 관리
         Route::get('/consent-templates', [AdminConsentTemplateController::class, 'index']);

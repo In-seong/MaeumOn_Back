@@ -469,7 +469,10 @@ class AgentUnclaimedController extends Controller
     {
         $customerId = $session->customer_id;
         if (!$customerId) {
-            return [];
+            return UnclaimedResult::where('session_id', $session->session_id)
+                ->orderBy('visit_date', 'desc')
+                ->get()
+                ->toArray();
         }
 
         $medicalRecords = \App\Models\MedicalRecord::where('customer_id', $customerId)
@@ -592,6 +595,44 @@ class AgentUnclaimedController extends Controller
     {
         if ($session->customer_id) {
             $this->hiraService->storeMedicalInfo($session->customer_id, $codefData, $startDate, $endDate);
+            return;
+        }
+
+        $basicList = $codefData['resBasicTreatList'] ?? [];
+        if (empty($basicList)) {
+            return;
+        }
+
+        UnclaimedResult::where('session_id', $session->session_id)->delete();
+
+        foreach ($basicList as $basic) {
+            $treatDate = $basic['resTreatStartDate'] ?? null;
+            if (!$treatDate) continue;
+
+            $normalizedDate = preg_replace('/^(\d{4})(\d{2})(\d{2})$/', '$1-$2-$3', $treatDate);
+            $ownCharge = (float) str_replace(',', '', $basic['resDeductibleAmt'] ?? '0');
+
+            if ($ownCharge <= 0) continue;
+
+            $treatmentType = $basic['resTreatType'] ?? '통원';
+            $estimatedAmount = str_contains($treatmentType, '입원')
+                ? $ownCharge * 0.8
+                : ($ownCharge >= 10000 ? $ownCharge * 0.7 : 0);
+
+            if ($estimatedAmount <= 0) continue;
+
+            UnclaimedResult::create([
+                'session_id' => $session->session_id,
+                'visit_date' => $normalizedDate,
+                'hospital_name' => $basic['resHospitalName'] ?? '',
+                'diagnosis' => $basic['resDiseaseName'] ?? '',
+                'treatment_type' => $treatmentType,
+                'total_cost' => $ownCharge,
+                'estimated_claim_amount' => $estimatedAmount,
+                'matched_insurance_product' => '',
+                'matched_coverage' => '',
+                'claim_status' => 'unclaimed',
+            ]);
         }
     }
 }
