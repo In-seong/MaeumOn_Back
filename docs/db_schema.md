@@ -239,8 +239,8 @@ FCM 푸시 알림 토큰. **Model: `FcmToken`** (`app/Models/FcmToken.php`, 2026
 | agent_id | char(8) | NO | MUL | | → agent FK |
 | company_id | int(11) | NO | MUL | | → insurance_company FK |
 | contract_number | varchar(50) | YES | MUL | | 계약번호 |
-| contract_amount | decimal(12,2) | NO | | | 계약 금액 |
-| contract_date | date | NO | MUL | | 계약일 |
+| contract_amount | decimal(12,2) | YES | | NULL | 계약 금액 |
+| contract_date | date | YES | MUL | NULL | 계약일 |
 | contract_status | varchar(20) | NO | MUL | active | active/expired/cancelled |
 | customer_name | varchar(50) | YES | | | 비정규화 (조회 성능) |
 | customer_phone | varchar(20) | YES | | | 비정규화 |
@@ -1346,6 +1346,8 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 | 2026-11-13 | maintenance_tasks에 status_reason TEXT NULL 추가 — 태스크 답변/메모/보류 사유 |
 | 2026-11-28 | contract에 product_category VARCHAR(20) NULL 추가 — 상품군 (보장성/운전자/실손/종신/화재) |
 | 2026-11-30 | partner에 account_id 연결 (PARTNER 계정). Admin.admin_role PARTNER 역할 활용: 로그인 시 자기 partner_id 배너/신청건만 조회. Admin 모델에 partner() 관계 추가 |
+| 2026-12-02 | contract.contract_amount: NOT NULL → NULL 허용 (체결보험 등록 시 금액 미입력 오류 수정) |
+| 2026-12-02 | contract.contract_date: NOT NULL → NULL 허용 (체결보험 등록 시 날짜 미입력 오류 수정) |
 
 ---
 
