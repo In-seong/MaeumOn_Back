@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api\Agent;
 
 use App\Http\Controllers\Controller;
+use App\Models\CodefApiLog;
 use App\Models\ConsentTemplate;
 use App\Models\Customer;
 use App\Models\UnclaimedConsent;
 use App\Models\UnclaimedResult;
 use App\Models\UnclaimedSession;
+use App\Services\Codef\HiraMedicalInfoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -16,6 +18,9 @@ use Illuminate\Support\Facades\Validator;
 
 class AgentUnclaimedController extends Controller
 {
+    public function __construct(
+        private readonly HiraMedicalInfoService $hiraService,
+    ) {}
     /**
      * GET /api/agent/unclaimed/sessions
      */
@@ -267,8 +272,8 @@ class AgentUnclaimedController extends Controller
         if ($session instanceof JsonResponse) return $session;
 
         $validator = Validator::make($request->all(), [
-            'loginTypeLevel' => 'required|string',
-            'telecom' => 'required|string',
+            'loginTypeLevel' => 'required|string|in:0,1,2,3,4,5,6,7,8,10',
+            'telecom' => 'required|string|in:0,1,2,3,4,5',
         ]);
 
         if ($validator->fails()) {
@@ -280,19 +285,51 @@ class AgentUnclaimedController extends Controller
 
         $session->update(['status' => 'fetching']);
 
-        // TODO: CODEF API 호출 (심평원 진료내역 조회 + 홈택스 연말정산간소화)
-        // 기존 AgentCodefController의 fetchMedical 패턴 참고
-        // 현재는 2-Way 인증 시작 stub
+        $defaults = HiraMedicalInfoService::defaultDateRange();
+        $contextId = 'unclaimed_' . $session->session_id;
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'session_id' => $session->session_id,
-                'status' => 'fetching',
-                'requires_2way' => true,
-            ],
-            'message' => '본인인증을 진행해주세요.',
-        ]);
+        try {
+            $result = $this->hiraService->fetchMedicalInfo(
+                [
+                    'customer' => null,
+                    'customer_id' => $contextId,
+                    'loginType' => '5',
+                    'loginTypeLevel' => $request->loginTypeLevel,
+                    'userName' => $session->customer_name,
+                    'identity' => $session->customer_resident_number,
+                    'phoneNo' => $session->customer_phone,
+                    'telecom' => $request->telecom,
+                ],
+                $defaults['start'],
+                $defaults['end'],
+                true
+            );
+        } catch (\RuntimeException $e) {
+            $session->update(['status' => 'identity_verify']);
+            return response()->json([
+                'success' => false,
+                'code' => 'MISSING_CUSTOMER_INFO',
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        if ($result['two_way'] ?? false) {
+            Log::info('숨은보험금 2-Way 인증 시작', ['session_id' => $sessionId]);
+            return $this->buildCodefResponse($result);
+        }
+
+        if ($result['success'] && !empty($result['data'])) {
+            $this->storeMedicalResults($session, $result['data'], $defaults['start'], $defaults['end']);
+            $session->update(['status' => 'analyzing']);
+            return response()->json([
+                'success' => true,
+                'data' => ['session_id' => $session->session_id, 'status' => 'analyzing'],
+                'message' => '진료내역 수신 완료. 분석을 시작합니다.',
+            ]);
+        }
+
+        $session->update(['status' => 'identity_verify']);
+        return $this->buildCodefResponse($result);
     }
 
     /**
@@ -304,16 +341,23 @@ class AgentUnclaimedController extends Controller
         $session = $this->resolveSession($request, $sessionId);
         if ($session instanceof JsonResponse) return $session;
 
-        // TODO: CODEF 2-Way 인증 확인 후 데이터 수신
-        // 기존 AgentCodefController의 confirmMedical 패턴 참고
+        $defaults = HiraMedicalInfoService::defaultDateRange();
+        $contextId = 'unclaimed_' . $session->session_id;
+        $twoWayInput = $request->except(['is_confirm']);
 
-        $session->update(['status' => 'analyzing']);
+        $result = $this->hiraService->confirmMedicalInfo($twoWayInput, $contextId);
 
-        return response()->json([
-            'success' => true,
-            'data' => $session->fresh(),
-            'message' => '인증이 완료되었습니다. 분석을 시작합니다.',
-        ]);
+        if ($result['success'] && !empty($result['data'])) {
+            $this->storeMedicalResults($session, $result['data'], $defaults['start'], $defaults['end']);
+            $session->update(['status' => 'analyzing']);
+            return response()->json([
+                'success' => true,
+                'data' => ['session_id' => $session->session_id, 'status' => 'analyzing'],
+                'message' => '인증이 완료되었습니다. 분석을 시작합니다.',
+            ]);
+        }
+
+        return $this->buildCodefResponse($result);
     }
 
     /**
@@ -501,5 +545,53 @@ class AgentUnclaimedController extends Controller
         }
 
         return 0;
+    }
+
+    private function buildCodefResponse(array $result): JsonResponse
+    {
+        $statusCode = 200;
+
+        if (!($result['success'] ?? false)) {
+            $code = $result['code'] ?? 'ERROR';
+
+            if ($code === 'CF-03002' || ($result['two_way'] ?? false)) {
+                $statusCode = 200;
+            } elseif (str_starts_with($code, 'CF-')) {
+                $statusCode = 200;
+            } elseif (in_array($code, ['TWO_WAY_EXPIRED', 'INVALID_API_TYPE'])) {
+                $statusCode = 400;
+            } elseif ($code === 'INVALID_IDENTITY') {
+                $statusCode = 422;
+            } elseif ($code === 'TIMEOUT') {
+                $statusCode = 504;
+            } else {
+                $statusCode = 422;
+            }
+        }
+
+        $response = [
+            'success' => $result['success'] ?? false,
+            'code' => $result['code'] ?? null,
+            'message' => $result['message'] ?? '',
+        ];
+
+        if (isset($result['data'])) {
+            $response['data'] = $result['data'];
+        }
+        if (isset($result['two_way'])) {
+            $response['two_way'] = $result['two_way'];
+        }
+        if (isset($result['extraInfo'])) {
+            $response['extraInfo'] = $result['extraInfo'];
+        }
+
+        return response()->json($response, $statusCode);
+    }
+
+    private function storeMedicalResults(UnclaimedSession $session, array $codefData, string $startDate, string $endDate): void
+    {
+        if ($session->customer_id) {
+            $this->hiraService->storeMedicalInfo($session->customer_id, $codefData, $startDate, $endDate);
+        }
     }
 }
