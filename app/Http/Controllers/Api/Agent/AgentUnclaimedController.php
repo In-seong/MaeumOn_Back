@@ -135,6 +135,7 @@ class AgentUnclaimedController extends Controller
                 ConsentTemplate::TYPE_UNCLAIMED_THIRD_PARTY,
                 ConsentTemplate::TYPE_UNCLAIMED_TERMS,
                 ConsentTemplate::TYPE_UNCLAIMED_MEDICAL_RECORD,
+                ConsentTemplate::TYPE_UNCLAIMED_MEDICAL_PROXY,
             ])
             ->orderBy('consent_template_id')
             ->get();

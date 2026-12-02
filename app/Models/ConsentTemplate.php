@@ -21,6 +21,7 @@ class ConsentTemplate extends Model
     const TYPE_UNCLAIMED_THIRD_PARTY = 'unclaimed_third_party';
     const TYPE_UNCLAIMED_TERMS = 'unclaimed_terms';
     const TYPE_UNCLAIMED_MEDICAL_RECORD = 'unclaimed_medical_record';
+    const TYPE_UNCLAIMED_MEDICAL_PROXY = 'unclaimed_medical_proxy';
 
     protected $fillable = [
         'consent_type',
