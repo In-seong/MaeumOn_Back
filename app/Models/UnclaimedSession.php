@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Storage;
 
 class UnclaimedSession extends Model
 {
@@ -46,6 +47,31 @@ class UnclaimedSession extends Model
     protected $hidden = [
         'customer_resident_number',
     ];
+
+    protected $appends = [
+        'id_card_url',
+        'signature_url',
+    ];
+
+    public function getIdCardUrlAttribute(): ?string
+    {
+        if (!$this->id_card_path) return null;
+        try {
+            return Storage::disk('s3')->temporaryUrl($this->id_card_path, now()->addHours(2));
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    public function getSignatureUrlAttribute(): ?string
+    {
+        if (!$this->signature_path) return null;
+        try {
+            return Storage::disk('s3')->temporaryUrl($this->signature_path, now()->addHours(2));
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
 
     public function getCustomerResidentNumberAttribute(?string $value): ?string
     {
