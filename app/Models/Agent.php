@@ -29,12 +29,26 @@ class Agent extends Model
         'resignation_date',
         'is_active',
         'birthday_alarm_enabled',
+        'app_pin_hash',
+    ];
+
+    protected $hidden = [
+        'app_pin_hash',
+    ];
+
+    protected $appends = [
+        'has_app_lock',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
         'birthday_alarm_enabled' => 'boolean',
     ];
+
+    public function getHasAppLockAttribute(): bool
+    {
+        return !empty($this->app_pin_hash);
+    }
 
     public function branches(): BelongsToMany
     {

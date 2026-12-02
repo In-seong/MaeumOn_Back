@@ -523,4 +523,72 @@ class AgentDashboardController extends Controller
             'message' => '프로필이 수정되었습니다.',
         ]);
     }
+
+    public function setupAppLock(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'pin' => 'required|string|digits:4',
+        ]);
+
+        $agent = $request->user()->agent;
+        $agent->update([
+            'app_pin_hash' => bcrypt($validated['pin']),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => '앱 잠금이 설정되었습니다.',
+        ]);
+    }
+
+    public function verifyAppLock(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'pin' => 'required|string|digits:4',
+        ]);
+
+        $agent = $request->user()->agent;
+
+        if (empty($agent->app_pin_hash)) {
+            return response()->json([
+                'success' => false,
+                'message' => '앱 잠금이 설정되어 있지 않습니다.',
+            ], 400);
+        }
+
+        if (!\Hash::check($validated['pin'], $agent->app_pin_hash)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'PIN이 일치하지 않습니다.',
+            ], 401);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => '인증되었습니다.',
+        ]);
+    }
+
+    public function removeAppLock(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'pin' => 'required|string|digits:4',
+        ]);
+
+        $agent = $request->user()->agent;
+
+        if (empty($agent->app_pin_hash) || !\Hash::check($validated['pin'], $agent->app_pin_hash)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'PIN이 일치하지 않습니다.',
+            ], 401);
+        }
+
+        $agent->update(['app_pin_hash' => null]);
+
+        return response()->json([
+            'success' => true,
+            'message' => '앱 잠금이 해제되었습니다.',
+        ]);
+    }
 }

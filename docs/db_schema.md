@@ -100,6 +100,7 @@
 | resignation_date | date | YES | | | 퇴사일 |
 | is_active | tinyint(1) | NO | MUL | 1 | |
 | birthday_alarm_enabled | tinyint(1) | NO | | 1 | 생일 알림 수신 여부 |
+| app_pin_hash | varchar(255) | YES | | NULL | 앱 잠금 PIN 해시 (bcrypt) |
 | created_at | datetime | NO | | CURRENT_TIMESTAMP | |
 | updated_at | datetime | YES | | CURRENT_TIMESTAMP ON UPDATE | |
 | deleted_at | timestamp | YES | | NULL | 소프트 삭제 (완전삭제 시 설정) |
@@ -1348,6 +1349,7 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 | 2026-11-30 | partner에 account_id 연결 (PARTNER 계정). Admin.admin_role PARTNER 역할 활용: 로그인 시 자기 partner_id 배너/신청건만 조회. Admin 모델에 partner() 관계 추가 |
 | 2026-12-02 | contract.contract_amount: NOT NULL → NULL 허용 (체결보험 등록 시 금액 미입력 오류 수정) |
 | 2026-12-02 | contract.contract_date: NOT NULL → NULL 허용 (체결보험 등록 시 날짜 미입력 오류 수정) |
+| 2026-12-02 | agent.app_pin_hash: VARCHAR(255) NULL 추가 (앱 잠금 2차인증 PIN 해시 저장) |
 
 ---
 

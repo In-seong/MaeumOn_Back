@@ -453,6 +453,11 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::get('/profile', [AgentDashboardController::class, 'profile']);
         Route::put('/profile', [AgentDashboardController::class, 'updateProfile']);
 
+        // 앱 잠금 (2차인증 PIN)
+        Route::post('/app-lock/setup', [AgentDashboardController::class, 'setupAppLock']);
+        Route::post('/app-lock/verify', [AgentDashboardController::class, 'verifyAppLock']);
+        Route::delete('/app-lock', [AgentDashboardController::class, 'removeAppLock']);
+
         // 고객 관리 (SFR-019~022)
         Route::apiResource('customers', AgentCustomerController::class)->names('agent.customers');
         Route::get('/customers/{id}/resident-number', [AgentCustomerController::class, 'unmaskResidentNumber']);
