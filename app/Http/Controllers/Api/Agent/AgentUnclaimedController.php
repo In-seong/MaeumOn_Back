@@ -570,7 +570,7 @@ class AgentUnclaimedController extends Controller
         }
 
         $medicalRecords = \App\Models\MedicalRecord::where('customer_id', $customerId)
-            ->orderBy('treatment_start_date', 'desc')
+            ->orderBy('treatment_date', 'desc')
             ->get();
 
         $insurances = \App\Models\Insurance::where('customer_id', $customerId)
@@ -585,7 +585,7 @@ class AgentUnclaimedController extends Controller
 
         foreach ($medicalRecords as $record) {
             $hasExistingClaim = \App\Models\InsuranceClaim::where('customer_id', $customerId)
-                ->where('accident_date', $record->treatment_start_date)
+                ->where('accident_date', $record->treatment_date)
                 ->exists();
 
             if ($hasExistingClaim) {
@@ -600,16 +600,16 @@ class AgentUnclaimedController extends Controller
 
                 $result = UnclaimedResult::create([
                     'session_id' => $session->session_id,
-                    'medical_record_id' => $record->medical_record_id ?? null,
+                    'medical_record_id' => $record->record_id ?? null,
                     'insurance_id' => $insurance->insurance_id,
-                    'visit_date' => $record->treatment_start_date,
-                    'hospital_name' => $record->hospital_name ?? $record->institution_name ?? '',
+                    'visit_date' => $record->treatment_date,
+                    'hospital_name' => $record->hospital_name ?? '',
                     'diagnosis' => $record->diagnosis_name ?? '',
                     'treatment_type' => $record->treatment_type ?? '통원',
-                    'total_cost' => $record->own_charge_total ?? 0,
+                    'total_cost' => $record->medical_cost ?? 0,
                     'estimated_claim_amount' => $estimatedAmount,
                     'matched_insurance_product' => $insurance->product_name ?? '',
-                    'matched_coverage' => $insurance->coverage_type ?? '',
+                    'matched_coverage' => $insurance->insurance_type ?? '',
                     'claim_status' => 'unclaimed',
                 ]);
 
@@ -626,7 +626,7 @@ class AgentUnclaimedController extends Controller
      */
     private function estimateClaimAmount($record, $insurance): float
     {
-        $ownCharge = (float) ($record->own_charge_total ?? 0);
+        $ownCharge = (float) ($record->medical_cost ?? 0);
         if ($ownCharge <= 0) {
             return 0;
         }
