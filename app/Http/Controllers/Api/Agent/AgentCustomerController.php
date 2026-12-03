@@ -25,7 +25,7 @@ class AgentCustomerController extends Controller
 
         $eager = ['latestMemo:memo_id,customer_id,progress'];
         if ($request->boolean('export')) {
-            $eager[] = 'memos';
+            $eager['memos'] = fn($q) => $q->orderByDesc('memo_date')->orderByDesc('memo_id');
         }
         $query = Customer::with($eager)->where('agent_id', $agentId);
 
