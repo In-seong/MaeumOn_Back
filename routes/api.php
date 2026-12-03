@@ -602,6 +602,8 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         // 설계사 - 숨은 보험금 찾기
         Route::prefix('unclaimed')->group(function () {
             Route::get('/consent-templates', [AgentUnclaimedController::class, 'consentTemplates']);
+            Route::get('/in-progress', [AgentUnclaimedController::class, 'inProgress']);
+            Route::get('/by-customer/{customerId}', [AgentUnclaimedController::class, 'byCustomer']);
             Route::get('/sessions', [AgentUnclaimedController::class, 'index']);
             Route::post('/sessions', [AgentUnclaimedController::class, 'store']);
             Route::get('/sessions/{sessionId}', [AgentUnclaimedController::class, 'show']);

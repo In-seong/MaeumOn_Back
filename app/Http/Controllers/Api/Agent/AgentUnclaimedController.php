@@ -383,10 +383,16 @@ class AgentUnclaimedController extends Controller
 
             $totalAmount = collect($results)->sum('estimated_claim_amount');
 
+            $customerId = $session->customer_id;
+            if (!$customerId) {
+                $customerId = $this->autoRegisterCustomer($session, $request->user()->agent->agent_id);
+            }
+
             $session->update([
                 'status' => 'completed',
                 'total_unclaimed_amount' => $totalAmount,
                 'analyzed_at' => now(),
+                'customer_id' => $customerId,
             ]);
 
             return response()->json([
@@ -698,6 +704,91 @@ class AgentUnclaimedController extends Controller
             'session_id' => $session->session_id,
             'items_count' => count($dataArray),
         ]);
+    }
+
+    /**
+     * GET /api/agent/unclaimed/in-progress
+     */
+    public function inProgress(Request $request): JsonResponse
+    {
+        $agentId = $request->user()->agent->agent_id;
+
+        $session = UnclaimedSession::where('agent_id', $agentId)
+            ->whereNotIn('status', ['completed', 'cancelled'])
+            ->orderByDesc('updated_at')
+            ->first();
+
+        return response()->json([
+            'success' => true,
+            'data' => $session,
+        ]);
+    }
+
+    /**
+     * GET /api/agent/unclaimed/by-customer/{customerId}
+     */
+    public function byCustomer(Request $request, string $customerId): JsonResponse
+    {
+        $agentId = $request->user()->agent->agent_id;
+
+        $sessions = UnclaimedSession::where('agent_id', $agentId)
+            ->where('customer_id', $customerId)
+            ->where('status', 'completed')
+            ->with('results')
+            ->orderByDesc('analyzed_at')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $sessions,
+        ]);
+    }
+
+    private function autoRegisterCustomer(UnclaimedSession $session, string $agentId): ?string
+    {
+        $phone = preg_replace('/\D/', '', $session->customer_phone ?? '');
+        $name = $session->customer_name;
+
+        $existing = Customer::where('agent_id', $agentId)
+            ->where('is_active', true)
+            ->where('name', $name)
+            ->where('phone', $phone)
+            ->first();
+
+        if ($existing) {
+            return $existing->customer_id;
+        }
+
+        $lastCustomer = Customer::withTrashed()
+            ->where('customer_id', 'like', 'C%')
+            ->orderByRaw('CAST(SUBSTRING(customer_id, 2) AS UNSIGNED) DESC')
+            ->first();
+        $nextNum = $lastCustomer
+            ? (int) substr($lastCustomer->customer_id, 1) + 1
+            : 1;
+        $customerId = 'C' . str_pad((string) $nextNum, 7, '0', STR_PAD_LEFT);
+
+        $rrn = $session->customer_resident_number;
+        if ($rrn) {
+            $rrn = preg_replace('/\D/', '', $rrn);
+        }
+
+        Customer::create([
+            'customer_id' => $customerId,
+            'agent_id' => $agentId,
+            'name' => $name,
+            'phone' => $phone,
+            'birth_date' => $session->customer_birth_date,
+            'gender' => $session->customer_gender,
+            'resident_number' => $rrn,
+            'address' => $session->customer_address,
+            'detailed_address' => $session->customer_detailed_address,
+            'telecom' => $session->customer_telecom,
+            'acquisition_channel' => '숨은보험금',
+            'is_active' => true,
+        ]);
+
+        return $customerId;
     }
 
     private function storeMedicalResults(UnclaimedSession $session, array $codefData, string $startDate, string $endDate): void
