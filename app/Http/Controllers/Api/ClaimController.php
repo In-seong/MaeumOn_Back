@@ -551,8 +551,8 @@ class ClaimController extends Controller
 
         $claims = $query->paginate($request->get('per_page', 15));
 
-        // 목록에서 S3 접근하는 appends 제거 (성능 최적화)
-        $claims->getCollection()->each(fn($c) => $c->setAppends([]));
+        // 목록에서 S3 접근하는 appends 제거, form_customer_name만 유지 (성능 최적화)
+        $claims->getCollection()->each(fn($c) => $c->setAppends(['form_customer_name']));
 
         return response()->json([
             'success' => true,

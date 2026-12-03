@@ -76,8 +76,8 @@ class AgentClaimController extends Controller
         $claims = $query->orderBy('created_at', 'desc')
             ->paginate(min(max((int) $request->get('per_page', 15), 1), 100));
 
-        // 목록에서 S3 접근하는 appends 제거 (성능 최적화)
-        $claims->getCollection()->each(fn($c) => $c->setAppends([]));
+        // 목록에서 S3 접근하는 appends 제거, form_customer_name만 유지 (성능 최적화)
+        $claims->getCollection()->each(fn($c) => $c->setAppends(['form_customer_name']));
 
         // 상태별 전체 건수 (필터/검색 무관, 해당 설계사 전체)
         $statusCounts = InsuranceClaim::where('agent_id', $agentId)

@@ -66,7 +66,7 @@ class InsuranceClaim extends Model
         'updated_by_id',
     ];
 
-    protected $appends = ['generated_pdf_url', 'generated_image_urls'];
+    protected $appends = ['generated_pdf_url', 'generated_image_urls', 'form_customer_name'];
 
     protected $casts = [
         'accident_date' => 'date',
@@ -90,6 +90,29 @@ class InsuranceClaim extends Model
             self::STATUS_PAID => '지급 완료',
             default => $this->claim_status ?? '알 수 없음',
         };
+    }
+
+    public function getFormCustomerNameAttribute(): ?string
+    {
+        if ($this->relationLoaded('customer') && $this->customer) {
+            return $this->customer->name;
+        }
+
+        if ($this->customer_id) {
+            $customer = Customer::where('customer_id', $this->customer_id)->first();
+            if ($customer) {
+                return $customer->name;
+            }
+        }
+
+        $name = \Illuminate\Support\Facades\DB::table('claim_field_value')
+            ->join('form_field', 'form_field.form_field_id', '=', 'claim_field_value.form_field_id')
+            ->where('claim_field_value.claim_id', $this->claim_id)
+            ->whereIn('form_field.standard_field_code', ['CONTRACTOR_NAME', 'INSURED_NAME'])
+            ->orderByRaw("FIELD(form_field.standard_field_code, 'CONTRACTOR_NAME', 'INSURED_NAME')")
+            ->value('claim_field_value.field_value');
+
+        return $name ?: null;
     }
 
     public function canTransitionTo(string $newStatus): bool
