@@ -285,6 +285,7 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
             Route::put('/sessions/{sessionId}/assign-agent', [AdminUnclaimedController::class, 'assignAgent']);
             Route::put('/results/{resultId}/status', [AdminUnclaimedController::class, 'updateResultStatus']);
             Route::get('/statistics', [AdminUnclaimedController::class, 'statistics']);
+            Route::delete('/sessions/{sessionId}', [AdminUnclaimedController::class, 'destroy']);
         });
 
         // 동의서 관리

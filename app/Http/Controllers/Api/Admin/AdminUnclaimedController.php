@@ -123,6 +123,26 @@ class AdminUnclaimedController extends Controller
         ]);
     }
 
+    public function destroy(int $sessionId): JsonResponse
+    {
+        $session = UnclaimedSession::find($sessionId);
+        if (!$session) {
+            return response()->json([
+                'success' => false,
+                'message' => '세션을 찾을 수 없습니다.',
+            ], 404);
+        }
+
+        $session->results()->delete();
+        $session->consents()->delete();
+        $session->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => '숨은보험금 세션이 삭제되었습니다.',
+        ]);
+    }
+
     public function statistics(): JsonResponse
     {
         $total = UnclaimedSession::count();
