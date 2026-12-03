@@ -567,87 +567,10 @@ class AgentUnclaimedController extends Controller
      */
     private function performAnalysis(UnclaimedSession $session): array
     {
-        $customerId = $session->customer_id;
-        if (!$customerId) {
-            return UnclaimedResult::where('session_id', $session->session_id)
-                ->orderBy('visit_date', 'desc')
-                ->get()
-                ->toArray();
-        }
-
-        $medicalRecords = \App\Models\MedicalRecord::where('customer_id', $customerId)
-            ->orderBy('treatment_date', 'desc')
-            ->get();
-
-        $insurances = \App\Models\Insurance::where('customer_id', $customerId)
-            ->where('contract_status', 'active')
-            ->get();
-
-        if ($medicalRecords->isEmpty() || $insurances->isEmpty()) {
-            return [];
-        }
-
-        $results = [];
-
-        foreach ($medicalRecords as $record) {
-            $hasExistingClaim = \App\Models\InsuranceClaim::where('customer_id', $customerId)
-                ->where('accident_date', $record->treatment_date)
-                ->exists();
-
-            if ($hasExistingClaim) {
-                continue;
-            }
-
-            foreach ($insurances as $insurance) {
-                $estimatedAmount = $this->estimateClaimAmount($record, $insurance);
-                if ($estimatedAmount <= 0) {
-                    continue;
-                }
-
-                $result = UnclaimedResult::create([
-                    'session_id' => $session->session_id,
-                    'medical_record_id' => $record->record_id ?? null,
-                    'insurance_id' => $insurance->insurance_id,
-                    'visit_date' => $record->treatment_date,
-                    'hospital_name' => $record->hospital_name ?? '',
-                    'diagnosis' => $record->diagnosis_name ?? '',
-                    'treatment_type' => $record->treatment_type ?? '통원',
-                    'total_cost' => $record->medical_cost ?? 0,
-                    'estimated_claim_amount' => $estimatedAmount,
-                    'matched_insurance_product' => $insurance->product_name ?? '',
-                    'matched_coverage' => $insurance->insurance_type ?? '',
-                    'claim_status' => 'unclaimed',
-                ]);
-
-                $results[] = $result;
-                break;
-            }
-        }
-
-        return $results;
-    }
-
-    /**
-     * 청구 가능 금액 추정 (기본 로직)
-     */
-    private function estimateClaimAmount($record, $insurance): float
-    {
-        $ownCharge = (float) ($record->medical_cost ?? 0);
-        if ($ownCharge <= 0) {
-            return 0;
-        }
-
-        $treatmentType = $record->treatment_type ?? '';
-
-        if (str_contains($treatmentType, '입원')) {
-            return $ownCharge * 0.8;
-        }
-
-        if ($ownCharge >= 10000) {
-            return $ownCharge * 0.7;
-        }
-
-        return 0;
+        return UnclaimedResult::where('session_id', $session->session_id)
+            ->orderBy('visit_date', 'desc')
+            ->get()
+            ->toArray();
     }
 
     private function buildCodefResponse(array $result): JsonResponse
@@ -795,7 +718,6 @@ class AgentUnclaimedController extends Controller
     {
         if ($session->customer_id) {
             $this->hiraService->storeMedicalInfo($session->customer_id, $codefData, $startDate, $endDate);
-            return;
         }
 
         $basicList = $codefData['resBasicTreatList'] ?? [];
