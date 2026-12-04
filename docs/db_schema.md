@@ -249,6 +249,7 @@ FCM 푸시 알림 토큰. **Model: `FcmToken`** (`app/Models/FcmToken.php`, 2026
 | contractor | varchar(50) | YES | | | 계약자 |
 | insured_person | varchar(50) | YES | | | 피보험자 |
 | product_category | varchar(20) | YES | | | 상품군 (보장성/운전자/실손/종신/화재) |
+| contract_source | varchar(20) | YES | | | DB 출처 (상주DB/배분DB/기타) |
 | expiration_date | date | YES | | | 만기일 |
 | payment_method | varchar(20) | YES | | | 납입 방식 |
 | notes | text | YES | | | |
@@ -1350,6 +1351,7 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 | 2026-12-02 | contract.contract_amount: NOT NULL → NULL 허용 (체결보험 등록 시 금액 미입력 오류 수정) |
 | 2026-12-02 | contract.contract_date: NOT NULL → NULL 허용 (체결보험 등록 시 날짜 미입력 오류 수정) |
 | 2026-12-02 | agent.app_pin_hash: VARCHAR(255) NULL 추가 (앱 잠금 2차인증 PIN 해시 저장) |
+| 2026-12-04 | contract에 contract_source VARCHAR(20) NULL 추가 — DB 출처 (상주DB/배분DB/기타) |
 
 ---
 
