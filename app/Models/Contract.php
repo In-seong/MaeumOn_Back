@@ -35,6 +35,7 @@ class Contract extends Model
         'contractor',
         'insured_person',
         'product_category',
+        'contract_source',
         'payment_method',
         'expiration_date',
         'notes',
