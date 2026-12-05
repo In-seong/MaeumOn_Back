@@ -28,6 +28,7 @@
 19. [지사 관리](#19-지사-관리) — branch, agent_branch
 20. [자동배분](#20-자동배분) — distribution_config, distribution_list, distribution_list_item, distribution_queue
 22. [양식 다운로드](#22-양식-다운로드) — form_downloads
+23. [미팅 활동](#23-미팅-활동) — customer_meeting
 24. [유지보수 요청](#24-유지보수-요청) — maintenance_tasks
 23. [시상안](#23-시상안) — award_plans
 25. [숨은 보험금 찾기](#25-숨은-보험금-찾기) — unclaimed_session, unclaimed_result, unclaimed_consent
@@ -1352,6 +1353,10 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 | 2026-12-02 | contract.contract_date: NOT NULL → NULL 허용 (체결보험 등록 시 날짜 미입력 오류 수정) |
 | 2026-12-02 | agent.app_pin_hash: VARCHAR(255) NULL 추가 (앱 잠금 2차인증 PIN 해시 저장) |
 | 2026-12-04 | contract에 contract_source VARCHAR(20) NULL 추가 — DB 출처 (상주DB/배분DB/기타) |
+| 2026-12-05 | customer에 monthly_premium DECIMAL(12,0) NULL 추가 — 월납보험료 |
+| 2026-12-05 | customer_meeting 테이블 신규 생성 — 1~4차 미팅 활동 관리 (차수별 전용 필드, CustomerMeeting 모델 구현) |
+| 2026-12-05 | AgentMeetingController 신규 — 미팅 CRUD API 4개 (GET/POST/PUT/DELETE /customers/{id}/meetings) |
+| 2026-12-05 | AgentCustomerController: acquisition_channel validation 변경 (string → in:상주,소개,가족,병원,기존) |
 
 ---
 
@@ -1796,3 +1801,49 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 **인덱스**: `idx_bs_partner` (partner_id), `idx_bs_banner` (partner_banner_id), `idx_bs_agent` (agent_id), `idx_bs_category` (category), `idx_bs_created` (created_at)
 **Model**: `App\Models\BannerSubmission` ✅ — form_data cast to array
 **변경 이력**: 2026-11-30 협력업체 배너 광고 기능 신규 추가
+
+---
+
+## 23. 미팅 활동
+
+### customer_meeting
+
+| 컬럼 | 타입 | NULL | Key | Default | 설명 |
+|------|------|------|-----|---------|------|
+| meeting_id | int | NO | PRI | auto_increment | PK |
+| customer_id | char(8) | NO | MUL | | FK → customer |
+| agent_id | char(8) | NO | MUL | | FK → agent |
+| meeting_round | tinyint | NO | | | 미팅 차수 (1~4) |
+| meeting_datetime | datetime | YES | | NULL | 미팅 일시 |
+| meeting_place | varchar(200) | YES | | NULL | 미팅 장소 |
+| companion | varchar(100) | YES | | NULL | 동반자 |
+| insurance_check_agreed | tinyint(1) | YES | | 0 | 보험조회 동의 (1차) |
+| existing_premium | decimal(12,0) | YES | | NULL | 기존 보험료 (1차) |
+| customer_needs | text | YES | | NULL | 고객 니즈 (1차) |
+| analysis_requested | tinyint(1) | YES | | 0 | 보장분석 요청 여부 (1차) |
+| expected_amount | decimal(12,0) | YES | | NULL | 예상 계약금액 (1차) |
+| analysis_completed | tinyint(1) | YES | | 0 | 보장분석 완료 (2차) |
+| proposal_attachment | varchar(255) | YES | | NULL | 제안서 첨부 (2차) |
+| proposed_company | varchar(100) | YES | | NULL | 제안 보험사 (2차) |
+| proposed_premium | decimal(12,0) | YES | | NULL | 제안 보험료 (2차) |
+| customer_reaction | text | YES | | NULL | 고객 반응 (2차) |
+| rejection_reason | varchar(500) | YES | | NULL | 거절 사유 (2차) |
+| final_proposed_premium | decimal(12,0) | YES | | NULL | 최종 제안 보험료 (3차) |
+| intent_to_join | tinyint(1) | YES | | 0 | 가입 의사 (3차) |
+| underwriting_started | tinyint(1) | YES | | 0 | 심사 진행 여부 (3차) |
+| contract_amount | decimal(12,0) | YES | | NULL | 계약 체결금액 (3차) |
+| non_contract_reason | varchar(500) | YES | | NULL | 미체결 사유 (3차) |
+| final_contract_amount | decimal(12,0) | YES | | NULL | 최종 체결금액 (4차) |
+| policy_delivered | tinyint(1) | YES | | 0 | 증권 전달 여부 (4차) |
+| family_additional | varchar(500) | YES | | NULL | 가족 추가계약 (4차) |
+| referral_secured | varchar(500) | YES | | NULL | 소개 고객 확보 (4차) |
+| followup_schedule | date | YES | | NULL | 사후관리 일정 (4차) |
+| final_result | text | YES | | NULL | 최종 상담 결과 (4차) |
+| next_meeting_date | datetime | YES | | NULL | 다음 미팅 예약일 |
+| notes | text | YES | | NULL | 메모 |
+| created_at | timestamp | YES | | CURRENT_TIMESTAMP | |
+| updated_at | timestamp | YES | | CURRENT_TIMESTAMP ON UPDATE | |
+
+**인덱스**: `idx_cm_customer` (customer_id), `idx_cm_agent` (agent_id), UNIQUE `uk_cm_round` (customer_id, meeting_round)
+**Model**: `App\Models\CustomerMeeting` ✅ — boolean cast: insurance_check_agreed, analysis_requested, analysis_completed, intent_to_join, underwriting_started, policy_delivered. 관계: customer → Customer, agent → Agent
+**변경 이력**: 2026-12-05 미팅 활동 관리 기능 신규 추가 (1~4차 미팅 차수별 전용 필드)
