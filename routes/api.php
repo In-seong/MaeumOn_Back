@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\Agent\AgentBatchClaimController;
 use App\Http\Controllers\Api\Agent\AgentScheduleController;
 use App\Http\Controllers\Api\Agent\AgentFcmTokenController;
+use App\Http\Controllers\Api\Agent\AgentMeetingController;
 use App\Http\Controllers\Api\Agent\AgentCorporateInquiryController;
 use App\Http\Controllers\Api\Admin\AdminNotificationController;
 use App\Http\Controllers\Api\StandardFieldController;
@@ -467,6 +468,12 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::put('/customers/{id}/contracts/{contractId}', [AgentCustomerController::class, 'updateContract']);
         Route::delete('/customers/{id}/contracts/{contractId}', [AgentCustomerController::class, 'destroyContract']);
         Route::get('/customers/{id}/codef-logs', [AgentCustomerController::class, 'codefLogs']);
+
+        // 미팅 활동 관리
+        Route::get('/customers/{customerId}/meetings', [AgentMeetingController::class, 'index']);
+        Route::post('/customers/{customerId}/meetings', [AgentMeetingController::class, 'store']);
+        Route::put('/customers/{customerId}/meetings/{meetingId}', [AgentMeetingController::class, 'update']);
+        Route::delete('/customers/{customerId}/meetings/{meetingId}', [AgentMeetingController::class, 'destroy']);
 
         // 메모 (SFR-025)
         Route::get('/customers/{customerId}/memos', [AgentMemoController::class, 'index']);

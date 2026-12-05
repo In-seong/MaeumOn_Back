@@ -40,6 +40,7 @@ class Customer extends Model
         'hospital',
         'acquisition_channel',
         'acquisition_note',
+        'monthly_premium',
         'category',
         'last_contact_date',
         'is_active',
@@ -189,5 +190,10 @@ class Customer extends Model
     public function healthPredictions()
     {
         return $this->hasMany(HealthPrediction::class, 'customer_id', 'customer_id');
+    }
+
+    public function meetings()
+    {
+        return $this->hasMany(CustomerMeeting::class, 'customer_id', 'customer_id');
     }
 }

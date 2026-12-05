@@ -86,8 +86,9 @@ class AgentCustomerController extends Controller
             'job' => 'nullable|string|max:50',
             'telecom' => 'nullable|string|max:20',
             'hospital' => 'nullable|string|max:100',
-            'acquisition_channel' => 'nullable|string|max:50',
+            'acquisition_channel' => 'nullable|string|in:상주,소개,가족,병원,기존',
             'acquisition_note' => 'nullable|string|max:500',
+            'monthly_premium' => 'nullable|numeric',
             'category' => 'nullable|string|in:상주DB,배분DB,기타',
         ]);
 
@@ -165,6 +166,9 @@ class AgentCustomerController extends Controller
                 'memos' => function ($query) {
                     $query->orderBy('memo_date', 'desc')->limit(10);
                 },
+                'meetings' => function ($query) {
+                    $query->orderBy('meeting_round');
+                },
             ])
             ->where('customer_id', $id)
             ->firstOrFail();
@@ -237,8 +241,9 @@ class AgentCustomerController extends Controller
             'job' => 'nullable|string|max:50',
             'telecom' => 'nullable|string|max:20',
             'hospital' => 'nullable|string|max:100',
-            'acquisition_channel' => 'nullable|string|max:50',
+            'acquisition_channel' => 'nullable|string|in:상주,소개,가족,병원,기존',
             'acquisition_note' => 'nullable|string|max:500',
+            'monthly_premium' => 'nullable|numeric',
             'category' => 'nullable|string|in:상주DB,배분DB,기타',
         ]);
 
