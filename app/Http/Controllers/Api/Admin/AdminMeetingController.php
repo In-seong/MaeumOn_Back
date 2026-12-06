@@ -73,7 +73,7 @@ class AdminMeetingController extends Controller
 
     public function exportExcel(Request $request): JsonResponse
     {
-        $query = CustomerMeeting::with(['customer:customer_id,name', 'agent:agent_id,name']);
+        $query = CustomerMeeting::with(['customer:customer_id,name,phone,telecom,address,acquisition_channel,monthly_premium', 'agent:agent_id,name']);
 
         $branchId = $this->resolveBranchId($request);
         if ($branchId) {
@@ -94,13 +94,19 @@ class AdminMeetingController extends Controller
 
         $meetings = $query->orderBy('customer_id')->orderBy('meeting_round')->get();
 
-        $rows = $meetings->map(function ($m) {
+        $formatDt = fn ($v) => $v ? date('Y-m-d H:i', strtotime($v)) : '';
+
+        $rows = $meetings->map(function ($m) use ($formatDt) {
             return [
-                'customer_id' => $m->customer_id,
                 'customer_name' => $m->customer?->name ?? '-',
+                'phone' => $m->customer?->phone ?? '-',
+                'telecom' => $m->customer?->telecom ?? '-',
+                'address' => $m->customer?->address ?? '-',
+                'acquisition_channel' => $m->customer?->acquisition_channel ?? '-',
+                'monthly_premium' => $m->customer?->monthly_premium,
                 'agent_name' => $m->agent?->name ?? '-',
                 'meeting_round' => $m->meeting_round . '차',
-                'meeting_datetime' => $m->meeting_datetime,
+                'meeting_datetime' => $formatDt($m->meeting_datetime),
                 'meeting_place' => $m->meeting_place,
                 'companion' => $m->companion,
                 'insurance_check_agreed' => $m->insurance_check_agreed ? 'O' : 'X',
@@ -122,9 +128,9 @@ class AdminMeetingController extends Controller
                 'policy_delivered' => $m->policy_delivered ? 'O' : 'X',
                 'family_additional' => $m->family_additional,
                 'referral_secured' => $m->referral_secured,
-                'followup_schedule' => $m->followup_schedule,
+                'followup_schedule' => $formatDt($m->followup_schedule),
                 'final_result' => $m->final_result,
-                'next_meeting_date' => $m->next_meeting_date,
+                'next_meeting_date' => $formatDt($m->next_meeting_date),
                 'notes' => $m->notes,
             ];
         });
