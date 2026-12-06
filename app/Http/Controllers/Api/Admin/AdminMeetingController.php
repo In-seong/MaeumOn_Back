@@ -73,7 +73,7 @@ class AdminMeetingController extends Controller
 
     public function exportExcel(Request $request): JsonResponse
     {
-        $query = CustomerMeeting::with(['customer:customer_id,name,phone,telecom,address,acquisition_channel,monthly_premium', 'agent:agent_id,name']);
+        $query = CustomerMeeting::with(['customer:customer_id,name,resident_number,phone,telecom,address,acquisition_channel,monthly_premium', 'agent:agent_id,name']);
 
         $branchId = $this->resolveBranchId($request);
         if ($branchId) {
@@ -99,6 +99,7 @@ class AdminMeetingController extends Controller
         $rows = $meetings->map(function ($m) use ($formatDt) {
             return [
                 'customer_name' => $m->customer?->name ?? '-',
+                'resident_number' => $m->customer?->resident_number ?? '-',
                 'phone' => $m->customer?->phone ?? '-',
                 'telecom' => $m->customer?->telecom ?? '-',
                 'address' => $m->customer?->address ?? '-',
@@ -112,24 +113,13 @@ class AdminMeetingController extends Controller
                 'insurance_check_agreed' => $m->insurance_check_agreed ? 'O' : 'X',
                 'existing_premium' => $m->existing_premium,
                 'customer_needs' => $m->customer_needs,
-                'analysis_requested' => $m->analysis_requested ? 'O' : 'X',
                 'expected_amount' => $m->expected_amount,
-                'analysis_completed' => $m->analysis_completed ? 'O' : 'X',
                 'proposed_company' => $m->proposed_company,
-                'proposed_premium' => $m->proposed_premium,
-                'customer_reaction' => $m->customer_reaction,
                 'rejection_reason' => $m->rejection_reason,
-                'final_proposed_premium' => $m->final_proposed_premium,
-                'intent_to_join' => $m->intent_to_join ? 'O' : 'X',
-                'underwriting_started' => $m->underwriting_started ? 'O' : 'X',
                 'contract_amount' => $m->contract_amount,
                 'non_contract_reason' => $m->non_contract_reason,
-                'final_contract_amount' => $m->final_contract_amount,
-                'policy_delivered' => $m->policy_delivered ? 'O' : 'X',
                 'family_additional' => $m->family_additional,
                 'referral_secured' => $m->referral_secured,
-                'followup_schedule' => $formatDt($m->followup_schedule),
-                'final_result' => $m->final_result,
                 'next_meeting_date' => $formatDt($m->next_meeting_date),
                 'notes' => $m->notes,
             ];
