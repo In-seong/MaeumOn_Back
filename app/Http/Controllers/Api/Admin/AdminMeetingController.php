@@ -96,6 +96,7 @@ class AdminMeetingController extends Controller
 
         $rows = $meetings->map(function ($m) {
             return [
+                'customer_id' => $m->customer_id,
                 'customer_name' => $m->customer?->name ?? '-',
                 'agent_name' => $m->agent?->name ?? '-',
                 'meeting_round' => $m->meeting_round . '차',
