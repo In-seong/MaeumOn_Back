@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\Admin\AdminNotificationController;
 use App\Http\Controllers\Api\StandardFieldController;
 use App\Http\Controllers\Api\Admin\AdminConsentTemplateController;
 use App\Http\Controllers\Api\Admin\AdminConsultationController;
+use App\Http\Controllers\Api\Admin\AdminMeetingController;
 use App\Http\Controllers\Api\Admin\AdminBatchClaimController;
 use App\Http\Controllers\Api\Admin\AdminFormDownloadController;
 use App\Http\Controllers\Api\Admin\AdminAwardPlanController;
@@ -245,6 +246,11 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::post('/customers/{customerId}/memos', [AdminMemoController::class, 'store']);
         Route::put('/memos/{memoId}', [AdminMemoController::class, 'update']);
         Route::delete('/memos/{memoId}', [AdminMemoController::class, 'destroy']);
+
+        // 미팅 관리
+        Route::get('/customers/{customerId}/meetings', [AdminMeetingController::class, 'index']);
+        Route::put('/customers/{customerId}/meetings/{meetingId}', [AdminMeetingController::class, 'update']);
+        Route::get('/meetings/export', [AdminMeetingController::class, 'exportExcel']);
 
         // 설계사 관리 (SFR-042)
         Route::apiResource('agents', AdminAgentController::class);
