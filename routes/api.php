@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\Agent\AgentNotificationController;
 use App\Http\Controllers\Api\Agent\AgentObligationController;
 use App\Http\Controllers\Api\Agent\AgentSatisfactionController;
 use App\Http\Controllers\Api\Agent\AgentCodefController;
+use App\Http\Controllers\Api\Agent\CodefPollController;
 use App\Http\Controllers\Api\Agent\AgentUnclaimedController;
 use App\Http\Controllers\Api\Agent\AgentDbDistributionController;
 use App\Http\Controllers\Api\Admin\AdminNoticeController;
@@ -580,6 +581,9 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::get('/corporate-inquiries', [AgentCorporateInquiryController::class, 'index']);
         Route::get('/corporate-inquiries/{id}', [AgentCorporateInquiryController::class, 'show']);
         Route::put('/corporate-inquiries/{id}/notes', [AgentCorporateInquiryController::class, 'updateNotes']);
+
+        // 설계사 - CODEF 비동기 폴링
+        Route::get('/codef/poll/{requestId}', [CodefPollController::class, 'poll']);
 
         // 설계사 - CODEF 보험/건강 조회
         Route::prefix('codef')->group(function () {

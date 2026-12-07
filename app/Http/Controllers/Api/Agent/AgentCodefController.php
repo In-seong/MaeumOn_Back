@@ -14,11 +14,14 @@ use App\Services\Codef\Credit4uService;
 use App\Services\Codef\HiraMedicalInfoService;
 use App\Services\Codef\NhisHealthService;
 use App\Services\Codef\NhisPredictionService;
+use App\Jobs\ProcessCodefRequestJob;
 use App\Services\Insurance\InsuranceContractService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * 설계사(Agent)용 CODEF 보험/건강 데이터 조회 컨트롤러
@@ -158,7 +161,7 @@ class AgentCodefController extends Controller
     }
 
     /**
-     * Credit4u API로 계약조회 실행
+     * Credit4u API로 계약조회 실행 (비동기)
      * POST /api/agent/codef/{customerId}/insurance/fetch
      */
     public function fetchInsurance(Request $request, string $customerId): JsonResponse
@@ -170,57 +173,27 @@ class AgentCodefController extends Controller
             'password' => 'required|string',
         ]);
 
-        $loginData = [
-            'id' => $validated['id'],
-            'password' => $validated['password'],
-            'customer_id' => $customer->customer_id,
-        ];
-
         $agentId = $request->user()->agent->agent_id;
-        $result = $this->credit4uService->getContractInfo($loginData);
 
-        // 2-Way 발생 시
-        if ($result['two_way'] ?? false) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_INSURANCE, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_TWO_WAY);
-            return $this->buildResponse($result);
-        }
-
-        // 성공 시 DB에 저장
-        if ($result['success'] && !empty($result['data'])) {
-            try {
-                $this->contractService->syncContracts($customer->customer_id, $result['data']);
-
-                $contracts = $this->contractService->getCustomerContracts($customer->customer_id);
-
-                $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_INSURANCE, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_SUCCESS, count($result['data']));
-
-                return response()->json([
-                    'success' => true,
-                    'data' => $contracts,
-                    'message' => '보험 계약정보가 동기화되었습니다.',
-                ]);
-            } catch (\Exception $e) {
-                Log::error('설계사 보험 계약정보 DB 저장 실패', [
-                    'customer_id' => $customer->customer_id,
-                    'error' => $e->getMessage(),
-                ]);
-
-                $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_INSURANCE, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_FAILED, 0, $e->getMessage());
-
-                return response()->json([
-                    'success' => false,
-                    'message' => '계약정보 저장 중 오류가 발생했습니다.',
-                ], 500);
-            }
-        }
-
-        $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_INSURANCE, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_FAILED, 0, $result['message'] ?? null);
-
-        return $this->buildResponse($result);
+        return $this->dispatchCodefJob(
+            serviceClass: Credit4uService::class,
+            method: 'getContractInfo',
+            args: [[
+                'id' => $validated['id'],
+                'password' => $validated['password'],
+                'customer_id' => $customer->customer_id,
+            ]],
+            postProcessor: 'syncInsurance',
+            postProcessorArgs: ['customerId' => $customer->customer_id],
+            agentId: $agentId,
+            customerId: $customer->customer_id,
+            apiType: CodefApiLog::TYPE_INSURANCE,
+            apiAction: CodefApiLog::ACTION_FETCH,
+        );
     }
 
     /**
-     * 보험 2-Way 확인
+     * 보험 2-Way 확인 (비동기)
      * POST /api/agent/codef/{customerId}/insurance/confirm
      */
     public function confirmInsurance(Request $request, string $customerId): JsonResponse
@@ -228,42 +201,17 @@ class AgentCodefController extends Controller
         $customer = $this->resolveCustomer($request, $customerId);
         $agentId = $request->user()->agent->agent_id;
 
-        $twoWayInput = $request->except(['is_confirm']);
-
-        $result = $this->credit4uService->getContractInfoConfirm($twoWayInput, $customer->customer_id);
-
-        // 성공 시 DB에 저장
-        if ($result['success'] && !empty($result['data'])) {
-            try {
-                $this->contractService->syncContracts($customer->customer_id, $result['data']);
-
-                $contracts = $this->contractService->getCustomerContracts($customer->customer_id);
-
-                $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_INSURANCE, CodefApiLog::ACTION_CONFIRM, CodefApiLog::STATUS_SUCCESS, count($result['data']));
-
-                return response()->json([
-                    'success' => true,
-                    'data' => $contracts,
-                    'message' => '보험 계약정보가 동기화되었습니다.',
-                ]);
-            } catch (\Exception $e) {
-                Log::error('설계사 2-Way 후 계약정보 DB 저장 실패', [
-                    'customer_id' => $customer->customer_id,
-                    'error' => $e->getMessage(),
-                ]);
-
-                $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_INSURANCE, CodefApiLog::ACTION_CONFIRM, CodefApiLog::STATUS_FAILED, 0, $e->getMessage());
-
-                return response()->json([
-                    'success' => false,
-                    'message' => '계약정보 저장 중 오류가 발생했습니다.',
-                ], 500);
-            }
-        }
-
-        $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_INSURANCE, CodefApiLog::ACTION_CONFIRM, CodefApiLog::STATUS_FAILED, 0, $result['message'] ?? null);
-
-        return $this->buildResponse($result);
+        return $this->dispatchCodefJob(
+            serviceClass: Credit4uService::class,
+            method: 'getContractInfoConfirm',
+            args: [$request->except(['is_confirm']), $customer->customer_id],
+            postProcessor: 'syncInsurance',
+            postProcessorArgs: ['customerId' => $customer->customer_id],
+            agentId: $agentId,
+            customerId: $customer->customer_id,
+            apiType: CodefApiLog::TYPE_INSURANCE,
+            apiAction: CodefApiLog::ACTION_CONFIRM,
+        );
     }
 
     // ========================================================================
@@ -289,20 +237,11 @@ class AgentCodefController extends Controller
     }
 
     /**
-     * HIRA API로 진료내역 조회
+     * HIRA API로 진료내역 조회 (비동기)
      * POST /api/agent/codef/{customerId}/medical/fetch
-     *
-     * request body: {loginTypeLevel, telecom}
-     * userName, identity(주민번호), phoneNo는 Customer 모델에서 가져옴
      */
     public function fetchMedical(Request $request, string $customerId): JsonResponse
     {
-        Log::info('CODEF fetchMedical 진입', [
-            'customer_id' => $customerId,
-            'agent_id' => $request->user()?->agent?->agent_id,
-            'request_data' => $request->except(['identity']),
-        ]);
-
         $customer = $this->resolveCustomer($request, $customerId);
         $agentId = $request->user()->agent->agent_id;
 
@@ -323,10 +262,11 @@ class AgentCodefController extends Controller
         $endDate = $validated['endDate'] ?? $defaults['end'];
         $includeSensitive = $validated['includeSensitive'] ?? true;
 
-        try {
-            $result = $this->hiraService->fetchMedicalInfo(
+        return $this->dispatchCodefJob(
+            serviceClass: HiraMedicalInfoService::class,
+            method: 'fetchMedicalInfo',
+            args: [
                 [
-                    'customer' => $customer,
                     'customer_id' => $customer->customer_id,
                     'loginType' => $validated['loginType'] ?? '5',
                     'loginTypeLevel' => $validated['loginTypeLevel'],
@@ -337,33 +277,19 @@ class AgentCodefController extends Controller
                 ],
                 $startDate,
                 $endDate,
-                $includeSensitive
-            );
-        } catch (\RuntimeException $e) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_MEDICAL, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_FAILED, 0, $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'code' => 'MISSING_CUSTOMER_INFO',
-                'message' => $e->getMessage(),
-            ], 422);
-        }
-
-        if ($result['two_way'] ?? false) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_MEDICAL, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_TWO_WAY);
-            return $this->buildResponse($result);
-        }
-
-        if ($result['success'] && !empty($result['data'])) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_MEDICAL, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_SUCCESS, is_array($result['data']) ? count($result['data']) : 0);
-            return $this->saveMedicalAndRespond($customer->customer_id, $result['data'], $startDate, $endDate);
-        }
-
-        $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_MEDICAL, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_FAILED, 0, $result['message'] ?? null);
-        return $this->buildResponse($result);
+                $includeSensitive,
+            ],
+            postProcessor: 'saveMedical',
+            postProcessorArgs: ['customerId' => $customer->customer_id, 'startDate' => $startDate, 'endDate' => $endDate],
+            agentId: $agentId,
+            customerId: $customer->customer_id,
+            apiType: CodefApiLog::TYPE_MEDICAL,
+            apiAction: CodefApiLog::ACTION_FETCH,
+        );
     }
 
     /**
-     * 진료 2-Way 확인
+     * 진료 2-Way 확인 (비동기)
      * POST /api/agent/codef/{customerId}/medical/confirm
      */
     public function confirmMedical(Request $request, string $customerId): JsonResponse
@@ -380,17 +306,17 @@ class AgentCodefController extends Controller
         $startDate = $validated['startDate'] ?? $defaults['start'];
         $endDate = $validated['endDate'] ?? $defaults['end'];
 
-        $twoWayInput = $request->except(['startDate', 'endDate', 'is_confirm']);
-
-        $result = $this->hiraService->confirmMedicalInfo($twoWayInput, $customer->customer_id);
-
-        if ($result['success'] && !empty($result['data'])) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_MEDICAL, CodefApiLog::ACTION_CONFIRM, CodefApiLog::STATUS_SUCCESS, is_array($result['data']) ? count($result['data']) : 0);
-            return $this->saveMedicalAndRespond($customer->customer_id, $result['data'], $startDate, $endDate);
-        }
-
-        $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_MEDICAL, CodefApiLog::ACTION_CONFIRM, CodefApiLog::STATUS_FAILED, 0, $result['message'] ?? null);
-        return $this->buildResponse($result);
+        return $this->dispatchCodefJob(
+            serviceClass: HiraMedicalInfoService::class,
+            method: 'confirmMedicalInfo',
+            args: [$request->except(['startDate', 'endDate', 'is_confirm']), $customer->customer_id],
+            postProcessor: 'saveMedical',
+            postProcessorArgs: ['customerId' => $customer->customer_id, 'startDate' => $startDate, 'endDate' => $endDate],
+            agentId: $agentId,
+            customerId: $customer->customer_id,
+            apiType: CodefApiLog::TYPE_MEDICAL,
+            apiAction: CodefApiLog::ACTION_CONFIRM,
+        );
     }
 
     // ========================================================================
@@ -416,20 +342,11 @@ class AgentCodefController extends Controller
     }
 
     /**
-     * NHIS API로 검진결과 조회
+     * NHIS API로 검진결과 조회 (비동기)
      * POST /api/agent/codef/{customerId}/checkup/fetch
-     *
-     * request body: {loginTypeLevel, telecom}
-     * userName, birthDate, phoneNo는 Customer 모델에서 가져옴
      */
     public function fetchCheckup(Request $request, string $customerId): JsonResponse
     {
-        Log::info('CODEF fetchCheckup 진입', [
-            'customer_id' => $customerId,
-            'agent_id' => $request->user()?->agent?->agent_id,
-            'request_data' => $request->except(['identity']),
-        ]);
-
         $customer = $this->resolveCustomer($request, $customerId);
 
         $validated = $request->validate([
@@ -454,9 +371,10 @@ class AgentCodefController extends Controller
             }
         }
 
-        try {
-            $result = $this->nhisHealthService->fetchCheckupResult([
-                'customer' => $customer,
+        return $this->dispatchCodefJob(
+            serviceClass: NhisHealthService::class,
+            method: 'fetchCheckupResult',
+            args: [[
                 'customer_id' => $customer->customer_id,
                 'loginType' => $validated['loginType'] ?? '5',
                 'loginTypeLevel' => $validated['loginTypeLevel'],
@@ -466,32 +384,18 @@ class AgentCodefController extends Controller
                 'telecom' => $validated['telecom'] ?? $customer->telecom ?? '',
                 'searchStartYear' => $validated['searchStartYear'] ?? null,
                 'searchEndYear' => $validated['searchEndYear'] ?? null,
-            ]);
-        } catch (\RuntimeException $e) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_CHECKUP, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_FAILED, 0, $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'code' => 'MISSING_CUSTOMER_INFO',
-                'message' => $e->getMessage(),
-            ], 422);
-        }
-
-        if ($result['two_way'] ?? false) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_CHECKUP, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_TWO_WAY);
-            return $this->buildResponse($result);
-        }
-
-        if ($result['success'] && !empty($result['data'])) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_CHECKUP, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_SUCCESS, is_array($result['data']) ? count($result['data']) : 0);
-            return $this->saveCheckupAndRespond($customer->customer_id, $result['data']);
-        }
-
-        $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_CHECKUP, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_FAILED, 0, $result['message'] ?? null);
-        return $this->buildResponse($result);
+            ]],
+            postProcessor: 'saveCheckup',
+            postProcessorArgs: ['customerId' => $customer->customer_id],
+            agentId: $agentId,
+            customerId: $customer->customer_id,
+            apiType: CodefApiLog::TYPE_CHECKUP,
+            apiAction: CodefApiLog::ACTION_FETCH,
+        );
     }
 
     /**
-     * 검진 2-Way 확인
+     * 검진 2-Way 확인 (비동기)
      * POST /api/agent/codef/{customerId}/checkup/confirm
      */
     public function confirmCheckup(Request $request, string $customerId): JsonResponse
@@ -499,29 +403,17 @@ class AgentCodefController extends Controller
         $customer = $this->resolveCustomer($request, $customerId);
         $agentId = $request->user()->agent->agent_id;
 
-        $result = $this->nhisHealthService->confirmCheckupResult(
-            $request->except(['is_confirm']),
-            $customer->customer_id
+        return $this->dispatchCodefJob(
+            serviceClass: NhisHealthService::class,
+            method: 'confirmCheckupResult',
+            args: [$request->except(['is_confirm']), $customer->customer_id],
+            postProcessor: 'saveCheckup',
+            postProcessorArgs: ['customerId' => $customer->customer_id],
+            agentId: $agentId,
+            customerId: $customer->customer_id,
+            apiType: CodefApiLog::TYPE_CHECKUP,
+            apiAction: CodefApiLog::ACTION_CONFIRM,
         );
-
-        Log::debug('confirmCheckup result 구조', [
-            'success' => $result['success'] ?? null,
-            'data_empty' => empty($result['data']),
-            'data_type' => isset($result['data']) ? gettype($result['data']) : 'not_set',
-            'keys' => array_keys($result),
-        ]);
-
-        if ($result['success'] && !empty($result['data'])) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_CHECKUP, CodefApiLog::ACTION_CONFIRM, CodefApiLog::STATUS_SUCCESS, is_array($result['data']) ? count($result['data']) : 0);
-            $response = $this->saveCheckupAndRespond($customer->customer_id, $result['data']);
-            Log::debug('confirmCheckup 최종 응답', ['content' => $response->getContent()]);
-            return $response;
-        }
-
-        $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_CHECKUP, CodefApiLog::ACTION_CONFIRM, CodefApiLog::STATUS_FAILED, 0, $result['message'] ?? null);
-        $response = $this->buildResponse($result);
-        Log::debug('confirmCheckup 실패 응답', ['content' => $response->getContent()]);
-        return $response;
     }
 
     // ========================================================================
@@ -549,20 +441,11 @@ class AgentCodefController extends Controller
     }
 
     /**
-     * 건강나이 조회 요청
+     * 건강나이 조회 요청 (비동기)
      * POST /api/agent/codef/{customerId}/health-age/fetch
-     *
-     * request body: {loginTypeLevel, telecom}
-     * userName, birthDate, phoneNo는 Customer 모델에서 가져옴
      */
     public function fetchHealthAge(Request $request, string $customerId): JsonResponse
     {
-        Log::info('CODEF fetchHealthAge 진입', [
-            'customer_id' => $customerId,
-            'agent_id' => $request->user()?->agent?->agent_id,
-            'request_data' => $request->except(['identity']),
-        ]);
-
         $customer = $this->resolveCustomer($request, $customerId);
 
         $validated = $request->validate([
@@ -586,9 +469,10 @@ class AgentCodefController extends Controller
             }
         }
 
-        try {
-            $result = $this->predictionService->fetchHealthAge([
-                'customer' => $customer,
+        return $this->dispatchCodefJob(
+            serviceClass: NhisPredictionService::class,
+            method: 'fetchHealthAge',
+            args: [[
                 'customer_id' => $customer->customer_id,
                 'loginType' => $validated['loginType'] ?? '5',
                 'loginTypeLevel' => $validated['loginTypeLevel'],
@@ -598,32 +482,18 @@ class AgentCodefController extends Controller
                 'telecom' => $validated['telecom'] ?? $customer->telecom ?? '',
                 'type' => '0',
                 'date' => $validated['date'] ?? null,
-            ]);
-        } catch (\RuntimeException $e) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_HEALTH_AGE, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_FAILED, 0, $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'code' => 'MISSING_CUSTOMER_INFO',
-                'message' => $e->getMessage(),
-            ], 422);
-        }
-
-        if ($result['two_way'] ?? false) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_HEALTH_AGE, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_TWO_WAY);
-            return $this->buildResponse($result);
-        }
-
-        if ($result['success'] && !empty($result['data'])) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_HEALTH_AGE, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_SUCCESS);
-            return $this->saveHealthAgeAndRespond($customer->customer_id, $result['data']);
-        }
-
-        $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_HEALTH_AGE, CodefApiLog::ACTION_FETCH, CodefApiLog::STATUS_FAILED, 0, $result['message'] ?? null);
-        return $this->buildResponse($result);
+            ]],
+            postProcessor: 'saveHealthAge',
+            postProcessorArgs: ['customerId' => $customer->customer_id],
+            agentId: $agentId,
+            customerId: $customer->customer_id,
+            apiType: CodefApiLog::TYPE_HEALTH_AGE,
+            apiAction: CodefApiLog::ACTION_FETCH,
+        );
     }
 
     /**
-     * 건강나이 2-Way 확인
+     * 건강나이 2-Way 확인 (비동기)
      * POST /api/agent/codef/{customerId}/health-age/confirm
      */
     public function confirmHealthAge(Request $request, string $customerId): JsonResponse
@@ -631,18 +501,17 @@ class AgentCodefController extends Controller
         $customer = $this->resolveCustomer($request, $customerId);
         $agentId = $request->user()->agent->agent_id;
 
-        $result = $this->predictionService->confirmHealthAge(
-            $request->except(['is_confirm']),
-            $customer->customer_id
+        return $this->dispatchCodefJob(
+            serviceClass: NhisPredictionService::class,
+            method: 'confirmHealthAge',
+            args: [$request->except(['is_confirm']), $customer->customer_id],
+            postProcessor: 'saveHealthAge',
+            postProcessorArgs: ['customerId' => $customer->customer_id],
+            agentId: $agentId,
+            customerId: $customer->customer_id,
+            apiType: CodefApiLog::TYPE_HEALTH_AGE,
+            apiAction: CodefApiLog::ACTION_CONFIRM,
         );
-
-        if ($result['success'] && !empty($result['data'])) {
-            $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_HEALTH_AGE, CodefApiLog::ACTION_CONFIRM, CodefApiLog::STATUS_SUCCESS);
-            return $this->saveHealthAgeAndRespond($customer->customer_id, $result['data']);
-        }
-
-        $this->logApiCall($agentId, $customer->customer_id, CodefApiLog::TYPE_HEALTH_AGE, CodefApiLog::ACTION_CONFIRM, CodefApiLog::STATUS_FAILED, 0, $result['message'] ?? null);
-        return $this->buildResponse($result);
     }
 
     // ========================================================================
@@ -896,6 +765,45 @@ class AgentCodefController extends Controller
             'treatment_type' => $rec->treatment_type,
             'visit_days' => $rec->visit_days,
         ];
+    }
+
+    /**
+     * CODEF 작업을 큐에 디스패치하고 pending 응답 반환
+     */
+    private function dispatchCodefJob(
+        string $serviceClass,
+        string $method,
+        array $args,
+        ?string $postProcessor = null,
+        array $postProcessorArgs = [],
+        ?string $agentId = null,
+        ?string $customerId = null,
+        ?string $apiType = null,
+        ?string $apiAction = null,
+    ): JsonResponse {
+        $requestId = Str::uuid()->toString();
+
+        Cache::put("codef_async:{$requestId}", ['status' => 'pending'], 600);
+
+        ProcessCodefRequestJob::dispatch(
+            $requestId,
+            $serviceClass,
+            $method,
+            $args,
+            $postProcessor,
+            $postProcessorArgs,
+            $agentId,
+            $customerId,
+            $apiType,
+            $apiAction,
+        );
+
+        return response()->json([
+            'success' => false,
+            'pending' => true,
+            'request_id' => $requestId,
+            'message' => '요청을 처리 중입니다...',
+        ]);
     }
 
     /**
