@@ -20,8 +20,9 @@ class ProcessCodefRequestJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $timeout = 300;
+    public int $timeout = 310;
     public int $tries = 1;
+    public int $maxExceptions = 1;
 
     public function __construct(
         public string $requestId,
