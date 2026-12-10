@@ -571,24 +571,9 @@ class AgentDashboardController extends Controller
 
     public function removeAppLock(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'pin' => 'required|string|digits:4',
-        ]);
-
-        $agent = $request->user()->agent;
-
-        if (empty($agent->app_pin_hash) || !\Hash::check($validated['pin'], $agent->app_pin_hash)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'PIN이 일치하지 않습니다.',
-            ], 401);
-        }
-
-        $agent->update(['app_pin_hash' => null]);
-
         return response()->json([
-            'success' => true,
-            'message' => '앱 잠금이 해제되었습니다.',
-        ]);
+            'success' => false,
+            'message' => '앱 잠금은 필수 설정이므로 해제할 수 없습니다.',
+        ], 403);
     }
 }
