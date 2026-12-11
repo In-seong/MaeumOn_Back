@@ -108,31 +108,38 @@ class AdminDashboardController extends Controller
 
     private function getActionItems(?int $branchId): array
     {
-        $unassignedDb = DB::table('distribution_queue')
-            ->where('status', 'pending')
-            ->count();
+        $unassignedQuery = DB::table('distribution_queue')
+            ->where('status', 'pending');
 
         $cutoff = Carbon::now()->subHours(24);
-        $noContactDb = DB::table('distribution_queue')
+        $noContactQuery = DB::table('distribution_queue')
             ->whereNotNull('assigned_agent_id')
             ->whereNull('viewed_at')
-            ->where('assigned_at', '<', $cutoff)
-            ->count();
+            ->where('assigned_at', '<', $cutoff);
 
-        $pendingReservations = DB::table('hospital_reservation')
-            ->where('status', 'pending')
-            ->count();
+        $pendingReservationsQuery = DB::table('hospital_reservation')
+            ->where('status', 'pending');
 
-        $unansweredQna = Consultation::where('consultation_status', 'pending')->count();
+        $unansweredQnaQuery = Consultation::where('consultation_status', 'pending');
 
-        $pendingInquiries = DB::table('agent_inquiry')->where('status', 'pending')->count();
+        $pendingInquiriesQuery = DB::table('agent_inquiry')->where('status', 'pending');
+
+        if ($branchId !== null) {
+            $branchAgentIds = DB::table('agent_branch')->where('branch_id', $branchId)->pluck('agent_id');
+
+            $unassignedQuery->where('branch_id', $branchId);
+            $noContactQuery->whereIn('assigned_agent_id', $branchAgentIds);
+            $pendingReservationsQuery->whereIn('hospital_id', DB::table('partner_hospitals')->where('branch_id', $branchId)->pluck('id'));
+            $unansweredQnaQuery->whereIn('assignee_id', $branchAgentIds);
+            $pendingInquiriesQuery->whereIn('agent_id', $branchAgentIds);
+        }
 
         return [
-            'unassigned_db' => $unassignedDb,
-            'no_contact_db' => $noContactDb,
-            'pending_reservations' => $pendingReservations,
-            'unanswered_qna' => $unansweredQna,
-            'pending_inquiries' => $pendingInquiries,
+            'unassigned_db' => $unassignedQuery->count(),
+            'no_contact_db' => $noContactQuery->count(),
+            'pending_reservations' => $pendingReservationsQuery->count(),
+            'unanswered_qna' => $unansweredQnaQuery->count(),
+            'pending_inquiries' => $pendingInquiriesQuery->count(),
         ];
     }
 
@@ -242,9 +249,12 @@ class AdminDashboardController extends Controller
     {
         $activities = collect();
 
-        $claims = InsuranceClaim::with('agent:agent_id,name', 'customer:customer_id,name')
-            ->whereIn('claim_status', ['paid', 'pending', 'approved', 'submitted'])
-            ->orderBy('updated_at', 'desc')
+        $claimQuery = InsuranceClaim::with('agent:agent_id,name', 'customer:customer_id,name')
+            ->whereIn('claim_status', ['paid', 'pending', 'approved', 'submitted']);
+        if ($branchId !== null) {
+            $claimQuery->whereHas('agent.branches', fn($q) => $q->where('branch.branch_id', $branchId));
+        }
+        $claims = $claimQuery->orderBy('updated_at', 'desc')
             ->limit(10)
             ->get()
             ->map(function ($claim) {
@@ -273,8 +283,11 @@ class AdminDashboardController extends Controller
             });
         $activities = $activities->merge($claims);
 
-        $contracts = Contract::with('agent:agent_id,name', 'customer:customer_id,name')
-            ->orderBy('created_at', 'desc')
+        $contractQuery = Contract::with('agent:agent_id,name', 'customer:customer_id,name');
+        if ($branchId !== null) {
+            $contractQuery->whereHas('agent.branches', fn($q) => $q->where('branch.branch_id', $branchId));
+        }
+        $contracts = $contractQuery->orderBy('created_at', 'desc')
             ->limit(5)
             ->get()
             ->map(function ($contract) {
@@ -294,8 +307,11 @@ class AdminDashboardController extends Controller
             });
         $activities = $activities->merge($contracts);
 
-        $distributions = DB::table('distribution_queue')
-            ->orderBy('created_at', 'desc')
+        $distQuery = DB::table('distribution_queue');
+        if ($branchId !== null) {
+            $distQuery->whereIn('assigned_agent_id', DB::table('agent_branch')->where('branch_id', $branchId)->pluck('agent_id'));
+        }
+        $distributions = $distQuery->orderBy('created_at', 'desc')
             ->limit(5)
             ->get()
             ->map(function ($dist) {
