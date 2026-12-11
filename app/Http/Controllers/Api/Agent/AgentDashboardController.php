@@ -14,6 +14,7 @@ use App\Models\ClaimRequest;
 use App\Models\InsuranceClaim;
 use App\Models\Notice;
 use App\Models\HospitalReservation;
+use App\Models\AssignmentLog;
 use App\Models\Notification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -131,8 +132,19 @@ class AgentDashboardController extends Controller
         }
 
         // 3. 체크리스트
-        $unregisteredDb = ClaimRequest::where('assigned_agent_id', $agentId)
+        $residentDb = ClaimRequest::where('assigned_agent_id', $agentId)
             ->where('status', 'assigned')
+            ->where('source_type', 'resident')
+            ->count();
+
+        $distributionDb = ClaimRequest::where('assigned_agent_id', $agentId)
+            ->where('status', 'assigned')
+            ->where('source_type', 'distribution')
+            ->count();
+
+        $rejectedCount = AssignmentLog::where('agent_id', $agentId)
+            ->where('action', 'reject')
+            ->where('created_at', '>=', $monthStart)
             ->count();
 
         $incompleteClaims = InsuranceClaim::where('agent_id', $agentId)
@@ -257,7 +269,10 @@ class AgentDashboardController extends Controller
                     'branch_total' => $branchTotal,
                 ],
                 'checklist' => [
-                    'unregistered_db' => $unregisteredDb,
+                    'resident_db' => $residentDb,
+                    'distribution_db' => $distributionDb,
+                    'rejected_count' => $rejectedCount,
+                    'unregistered_db' => $residentDb + $distributionDb,
                     'incomplete_claims' => $incompleteClaims,
                     'pending_consultations' => $pendingConsultations,
                     'unconfirmed_assignments' => $unconfirmedAssignments,
