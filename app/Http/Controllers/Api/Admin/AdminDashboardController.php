@@ -129,7 +129,7 @@ class AdminDashboardController extends Controller
 
             $unassignedQuery->where('branch_id', $branchId);
             $noContactQuery->whereIn('assigned_agent_id', $branchAgentIds);
-            $pendingReservationsQuery->whereIn('hospital_id', DB::table('partner_hospital')->where('branch_id', $branchId)->pluck('id'));
+            $pendingReservationsQuery->whereIn('hospital_id', DB::table('partner_hospital')->where('branch_id', $branchId)->pluck('hospital_id'));
             $unansweredQnaQuery->whereIn('assignee_id', $branchAgentIds);
             $pendingInquiriesQuery->whereIn('agent_id', $branchAgentIds);
         }
