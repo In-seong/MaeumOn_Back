@@ -130,6 +130,7 @@ class AgentCustomerController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => "동일한 이름과 {$matchType}를 가진 고객이 이미 등록되어 있습니다.",
+                'existing_customer_id' => $duplicate->customer_id,
             ], 422);
         }
 
