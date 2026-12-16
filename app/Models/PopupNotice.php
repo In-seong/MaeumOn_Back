@@ -19,6 +19,7 @@ class PopupNotice extends Model
         'end_date',
         'sort_order',
         'is_active',
+        'branch_ids',
     ];
 
     protected $casts = [
@@ -26,6 +27,7 @@ class PopupNotice extends Model
         'sort_order' => 'integer',
         'start_date' => 'date:Y-m-d',
         'end_date' => 'date:Y-m-d',
+        'branch_ids' => 'array',
     ];
 
     protected $appends = ['image_url'];

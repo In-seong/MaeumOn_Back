@@ -449,11 +449,17 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::get('/partner-banners/active', [AgentPartnerBannerController::class, 'activeBanners']);
         Route::post('/banner-submissions', [AgentPartnerBannerController::class, 'submit']);
 
-        // 팝업 공지 (활성 항목만)
+        // 팝업 공지 (활성 항목만, 지사 필터링)
         Route::get('/popup-notices/active', function () {
-            return response()->json([
-                'data' => \App\Models\PopupNotice::active()->orderBy('sort_order')->get(),
-            ]);
+            $branchId = auth()->user()->branch_id;
+            $notices = \App\Models\PopupNotice::active()
+                ->where(function ($q) use ($branchId) {
+                    $q->whereNull('branch_ids')
+                      ->orWhereJsonContains('branch_ids', $branchId);
+                })
+                ->orderBy('sort_order')
+                ->get();
+            return response()->json(['data' => $notices]);
         });
 
         // 대시보드

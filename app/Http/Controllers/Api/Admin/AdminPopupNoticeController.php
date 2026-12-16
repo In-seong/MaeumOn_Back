@@ -29,9 +29,12 @@ class AdminPopupNoticeController extends Controller
             'end_date' => 'required|date|after_or_equal:start_date',
             'sort_order' => 'nullable|integer',
             'is_active' => 'nullable|boolean',
+            'branch_ids' => 'nullable|string',
         ]);
 
         $path = $request->file('image')->store('popup-notices', 's3');
+
+        $branchIds = $request->branch_ids ? json_decode($request->branch_ids, true) : null;
 
         $notice = PopupNotice::create([
             'title' => $request->title,
@@ -41,6 +44,7 @@ class AdminPopupNoticeController extends Controller
             'end_date' => $request->end_date,
             'sort_order' => $request->sort_order ?? 0,
             'is_active' => $request->boolean('is_active', true),
+            'branch_ids' => $branchIds,
         ]);
 
         return response()->json(['data' => $notice], 201);
@@ -58,6 +62,7 @@ class AdminPopupNoticeController extends Controller
             'end_date' => 'sometimes|date|after_or_equal:start_date',
             'sort_order' => 'nullable|integer',
             'is_active' => 'nullable|boolean',
+            'branch_ids' => 'nullable|string',
         ]);
 
         if ($request->hasFile('image')) {
@@ -73,6 +78,9 @@ class AdminPopupNoticeController extends Controller
         if ($request->has('end_date')) $notice->end_date = $request->end_date;
         if ($request->has('sort_order')) $notice->sort_order = $request->sort_order;
         if ($request->has('is_active')) $notice->is_active = $request->boolean('is_active');
+        if ($request->has('branch_ids')) {
+            $notice->branch_ids = $request->branch_ids ? json_decode($request->branch_ids, true) : null;
+        }
 
         $notice->save();
 
