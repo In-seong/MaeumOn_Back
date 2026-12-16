@@ -72,4 +72,18 @@ class AdminBannerSubmissionController extends Controller
 
         return response()->json(['data' => $submission]);
     }
+
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $submission = BannerSubmission::findOrFail($id);
+
+        $partnerId = $this->getPartnerIdForPartnerRole($request);
+        if ($partnerId !== null && $submission->partner_id !== $partnerId) {
+            return response()->json(['message' => '권한이 없습니다.'], 403);
+        }
+
+        $submission->delete();
+
+        return response()->json(['message' => '삭제되었습니다.']);
+    }
 }

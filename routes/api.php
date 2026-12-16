@@ -440,6 +440,7 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         // 수집 DB (상담 신청) 조회
         Route::get('/banner-submissions', [AdminBannerSubmissionController::class, 'index']);
         Route::get('/banner-submissions/{id}', [AdminBannerSubmissionController::class, 'show']);
+        Route::delete('/banner-submissions/{id}', [AdminBannerSubmissionController::class, 'destroy']);
     });
 
     // 설계사 API
