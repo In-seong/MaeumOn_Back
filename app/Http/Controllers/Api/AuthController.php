@@ -209,6 +209,12 @@ class AuthController extends Controller
                 ]);
             });
         } catch (\Illuminate\Database\QueryException $e) {
+            if ($e->getCode() === '23000') {
+                return response()->json([
+                    'success' => false,
+                    'message' => '이미 사용 중인 아이디입니다.',
+                ], 422);
+            }
             \Log::error('설계사 회원가입 실패', [
                 'error' => $e->getMessage(),
                 'code' => $e->getCode(),

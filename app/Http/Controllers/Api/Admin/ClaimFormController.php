@@ -43,7 +43,7 @@ class ClaimFormController extends Controller
     /**
      * 공개 API: 양식 상세 + 필드 정보
      */
-    public function publicShow(int $id): JsonResponse
+    public function publicShow(string $id): JsonResponse
     {
         $template = ClaimForm::active()
             ->with([
