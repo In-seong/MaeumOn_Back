@@ -116,7 +116,7 @@ class AdminMeetingController extends Controller
                 'expected_amount' => $m->expected_amount,
                 'proposed_company' => $m->proposed_company,
                 'rejection_reason' => $m->rejection_reason,
-                'contract_amount' => $m->contract_amount,
+                'final_contract_amount' => $m->final_contract_amount,
                 'non_contract_reason' => $m->non_contract_reason,
                 'family_additional' => $m->family_additional,
                 'referral_secured' => $m->referral_secured,
