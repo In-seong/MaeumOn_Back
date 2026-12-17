@@ -98,6 +98,7 @@ class AdminMeetingController extends Controller
 
         $rows = $meetings->map(function ($m) use ($formatDt) {
             return [
+                'customer_id' => $m->customer_id,
                 'customer_name' => $m->customer?->name ?? '-',
                 'resident_number' => $m->customer?->resident_number ?? '-',
                 'phone' => $m->customer?->phone ?? '-',
