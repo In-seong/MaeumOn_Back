@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\Agent\AgentCodefController;
 use App\Http\Controllers\Api\Agent\CodefPollController;
 use App\Http\Controllers\Api\Agent\AgentUnclaimedController;
 use App\Http\Controllers\Api\Agent\AgentDbDistributionController;
+use App\Http\Controllers\Api\Agent\AgentReservationController;
 use App\Http\Controllers\Api\Admin\AdminNoticeController;
 use App\Http\Controllers\Api\Admin\AdminCustomerController;
 use App\Http\Controllers\Api\Admin\AdminAgentController;
@@ -592,6 +593,14 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::get('/corporate-inquiries', [AgentCorporateInquiryController::class, 'index']);
         Route::get('/corporate-inquiries/{id}', [AgentCorporateInquiryController::class, 'show']);
         Route::put('/corporate-inquiries/{id}/notes', [AgentCorporateInquiryController::class, 'updateNotes']);
+
+        // 병원 예약
+        Route::get('/hospitals', [AgentReservationController::class, 'hospitals']);
+        Route::get('/hospitals/{id}', [AgentReservationController::class, 'hospitalDetail']);
+        Route::get('/hospitals/{id}/slots', [AgentReservationController::class, 'availableSlots']);
+        Route::post('/reservations', [AgentReservationController::class, 'store']);
+        Route::get('/reservations', [AgentReservationController::class, 'myReservations']);
+        Route::put('/reservations/{id}/cancel', [AgentReservationController::class, 'cancel']);
 
         // 설계사 - CODEF 비동기 폴링
         Route::get('/codef/poll/{requestId}', [CodefPollController::class, 'poll']);
