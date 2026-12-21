@@ -333,6 +333,7 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
 
         // 예약 관리
         Route::get('/reservations', [AdminReservationController::class, 'index']);
+        Route::get('/reservations/export', [AdminReservationController::class, 'exportExcel']);
         Route::put('/reservations/{id}/status', [AdminReservationController::class, 'updateStatus']);
 
         // 배너 관리

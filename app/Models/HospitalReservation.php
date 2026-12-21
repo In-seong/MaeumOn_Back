@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Agent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -20,6 +21,8 @@ class HospitalReservation extends Model
         'reservation_time',
         'memo',
         'status',
+        'agent_id',
+        'customer_id',
     ];
 
     protected $casts = [
@@ -36,5 +39,15 @@ class HospitalReservation extends Model
     public function healthCenter(): BelongsTo
     {
         return $this->belongsTo(HealthCenter::class, 'center_id', 'center_id');
+    }
+
+    public function agent(): BelongsTo
+    {
+        return $this->belongsTo(Agent::class, 'agent_id', 'agent_id');
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'customer_id', 'customer_id');
     }
 }

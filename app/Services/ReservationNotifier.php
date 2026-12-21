@@ -37,7 +37,7 @@ class ReservationNotifier
             return;
         }
 
-        $facilityName = $reservation->hospital?->name
+        $facilityName = $reservation->hospital?->hospital_name
             ?? $reservation->healthCenter?->center_name
             ?? '병원';
 
