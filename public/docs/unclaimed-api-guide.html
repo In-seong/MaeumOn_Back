@@ -9,9 +9,18 @@
   body { font-family: 'Pretendard', -apple-system, sans-serif; background: #F7F8FA; color: #222; line-height: 1.7; }
   .container { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; }
   h1 { font-size: 28px; font-weight: 800; margin-bottom: 8px; color: #111; }
-  .subtitle { font-size: 15px; color: #888; margin-bottom: 40px; }
+  .subtitle { font-size: 15px; color: #888; margin-bottom: 24px; }
+
+  /* 탭 */
+  .tab-bar { display: flex; gap: 0; border-bottom: 2px solid #E0E0E0; margin-bottom: 32px; }
+  .tab-btn { padding: 12px 24px; font-size: 15px; font-weight: 600; color: #888; background: none; border: none; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all .2s; }
+  .tab-btn:hover { color: #555; }
+  .tab-btn.active { color: #FF6B2D; border-bottom-color: #FF6B2D; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
   .section { background: #fff; border-radius: 16px; border: 1px solid #E8E8E8; padding: 28px; margin-bottom: 24px; }
-  .section-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .section-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .section-desc { font-size: 14px; color: #888; margin-bottom: 20px; }
   .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
   .badge-active { background: #E8F5E9; color: #2E7D32; }
@@ -49,18 +58,53 @@
   .improvement-list .step-title { font-weight: 700; font-size: 15px; }
   .improvement-list .step-desc { font-size: 13px; color: #666; margin-top: 2px; }
   .footer { text-align: center; margin-top: 40px; padding: 20px; color: #BBB; font-size: 12px; }
+
+  /* 탭2 전용 */
+  .verdict { display: flex; align-items: flex-start; gap: 16px; padding: 20px 0; border-bottom: 1px solid #F0F0F0; }
+  .verdict:last-child { border-bottom: none; }
+  .verdict-num { width: 32px; height: 32px; background: #F5F5F5; border: 2px solid #E0E0E0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #666; flex-shrink: 0; }
+  .verdict-body { flex: 1; }
+  .verdict-q { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+  .verdict-a { font-size: 14px; color: #444; }
+  .verdict-badge { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+  .verdict-badge.ok { background: #E8F5E9; color: #2E7D32; }
+  .verdict-badge.partial { background: #FFF3E0; color: #E65100; }
+  .verdict-badge.no { background: #FFEBEE; color: #C62828; }
+  .verdict-badge.hard { background: #F3E5F5; color: #7B1FA2; }
+
+  .compare-table td:first-child { font-weight: 600; white-space: nowrap; }
+  .compare-table .highlight-row td { background: #FFF8E1; }
+
+  .need-item { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid #F0F0F0; }
+  .need-item:last-child { border-bottom: none; }
+  .need-num { width: 24px; height: 24px; background: #1565C0; color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; margin-top: 2px; }
+  .need-body { flex: 1; }
+  .need-title { font-weight: 700; font-size: 14px; }
+  .need-desc { font-size: 13px; color: #666; margin-top: 2px; }
+
   @media (max-width: 600px) {
     .summary-grid { grid-template-columns: 1fr; }
     .container { padding: 16px 12px 60px; }
     .section { padding: 20px 16px; }
+    .tab-btn { padding: 10px 14px; font-size: 13px; }
   }
 </style>
 </head>
 <body>
 <div class="container">
 
-<h1>숨은보험금 찾기 — API 데이터 명세서</h1>
-<p class="subtitle">보험ON 숨은보험금 기능에서 사용하는 API와 데이터 현황 · 2026.12.18</p>
+<h1>숨은보험금 찾기 — 기술 명세서</h1>
+<p class="subtitle">보험ON 숨은보험금 기능의 API 현황, 조사 결과 및 개선 방향 · 최종 업데이트: 2026.12.21</p>
+
+<!-- 탭 바 -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('tab1')">API 데이터 명세서</button>
+  <button class="tab-btn" onclick="switchTab('tab2')">청구 여부 확인 조사</button>
+  <button class="tab-btn" onclick="switchTab('tab3')">개선 방향 제안</button>
+</div>
+
+<!-- ==================== TAB 1: API 데이터 명세서 ==================== -->
+<div id="tab1" class="tab-content active">
 
 <!-- 요약 -->
 <div class="section">
@@ -161,7 +205,7 @@
       <td><span class="field-name">resVisitDays</span></td>
       <td>내원일수 / 입원일수</td>
       <td>3</td>
-      <td><span class="tag tag-amount">금액</span> 종합보험 입원일당 × 일수 계산 가능</td>
+      <td><span class="tag tag-amount">금액</span> 종합보험 입원일당 &times; 일수 계산 가능</td>
     </tr>
     <tr>
       <td><span class="field-name">resTotalAmount</span></td>
@@ -202,7 +246,7 @@
     <strong>종합보험 매칭에 중요한 필드:</strong><br>
     &middot; <span class="field-name">resDiseaseCode</span> (상병코드) — 암(C코드), 뇌혈관(I6x), 심장(I2x) 등 중대질병 판별 가능<br>
     &middot; <span class="field-name">resTreatType</span> (입원/통원) — 입원일당, 통원의료비 보장 판별<br>
-    &middot; <span class="field-name">resVisitDays</span> (입원일수) — 입원일당 × 일수 금액 추정<br>
+    &middot; <span class="field-name">resVisitDays</span> (입원일수) — 입원일당 &times; 일수 금액 추정<br>
     &middot; <span class="field-name">resDetailTreatList</span> — 수술 여부 확인 가능 (수술비 보장)
   </div>
 </div>
@@ -267,10 +311,10 @@
   </table>
 
   <div class="callout-red callout">
-    <strong>중요 발견!</strong><br>
-    의료비 공제자료에 <strong>"실손보험금 수령액"</strong>이 포함됩니다.<br>
-    이 데이터를 활용하면 외부에서 청구한 건도 걸러낼 수 있습니다!<br>
-    (현재 이 데이터를 저장만 하고 분석에는 활용하지 않고 있음)
+    <strong>참고:</strong><br>
+    의료비 공제자료에 <strong>"실손보험금 수령액"</strong>이 포함되지만,<br>
+    <strong>전년도 연간 합산 금액</strong>만 나오며 보험사별·건별 구분이 되지 않습니다.<br>
+    (올해 청구한 건은 내년 연말정산에 반영)
   </div>
 </div>
 
@@ -404,90 +448,7 @@
   </div>
 </div>
 
-<!-- 현재 분석 로직 -->
-<div class="section">
-  <div class="section-title" style="color: #D32F2F;">현재 분석 로직 (문제점)</div>
-
-  <div class="flow-box">
-    <div class="flow-step active">심평원 진료내역</div>
-    <div class="flow-arrow">&rarr;</div>
-    <div class="flow-step active">본인부담금 추출</div>
-    <div class="flow-arrow">&rarr;</div>
-    <div class="flow-step active">비율 계산</div>
-    <div class="flow-arrow">&rarr;</div>
-    <div class="flow-step active">결과 출력</div>
-  </div>
-
-  <table>
-    <tr><th>진료 구분</th><th>계산 방식</th><th>비고</th></tr>
-    <tr><td>입원</td><td>본인부담금 × 80%</td><td>본인부담금 > 0 일 때만</td></tr>
-    <tr><td>통원</td><td>본인부담금 × 70%</td><td>본인부담금 >= 10,000원 일 때만</td></tr>
-  </table>
-
-  <div class="callout-red callout">
-    <strong>현재 로직의 문제점:</strong><br>
-    1. 실손보험 가입 여부를 확인하지 않음 &rarr; 실손 없는 고객도 결과가 나옴<br>
-    2. 이미 청구한 건을 걸러내지 않음 &rarr; 청구 완료된 건도 "미청구"로 표시<br>
-    3. 실손보험 세대별 환급률이 다른데 일률적으로 계산<br>
-    4. 종합보험(입원일당, 진단금, 수술비)은 아예 감지하지 않음<br>
-    5. 국세청 데이터(보험표, 실손수령액)를 저장만 하고 분석에 활용하지 않음
-  </div>
-</div>
-
-<!-- 개선 방안 -->
-<div class="section">
-  <div class="section-title" style="color: #1565C0;">개선 방안 — 발주사 의견 요청</div>
-  <div class="section-desc">아래 단계별로 어디까지 적용할지, 보험 도메인 로직은 어떻게 해야 하는지 의견 부탁드립니다</div>
-
-  <ul class="improvement-list">
-    <li>
-      <div class="step-num">1</div>
-      <div class="step-content">
-        <div class="step-title">보험계약 조회 연동 (실손보험 유무 확인)</div>
-        <div class="step-desc">
-          숨은보험금 분석 시 DB의 보험계약(insurance 테이블) 데이터를 함께 조회하여<br>
-          &middot; 실손보험 가입 여부 확인 (없으면 "실손 미청구 없음" 처리)<br>
-          &middot; 가입일 기준으로 실손 세대 판별 (1~4세대)<br>
-          &middot; 어느 보험사에 청구해야 하는지 안내<br>
-          <br>
-          <strong style="color: #D32F2F;">발주사 확인 필요:</strong> 실손 세대별 환급률/본인부담금 기준이 정확히 어떻게 되는지?
-        </div>
-      </div>
-    </li>
-    <li>
-      <div class="step-num">2</div>
-      <div class="step-content">
-        <div class="step-title">이미 청구한 건 필터링</div>
-        <div class="step-desc">
-          2가지 방법 병행:<br>
-          &middot; 보험ON 청구 이력(insurance_claim 테이블) — 사고일 + 고객 대조<br>
-          &middot; 국세청 의료비 공제자료의 "실손보험금 수령액" — 외부 청구 건도 감지 가능<br>
-          <br>
-          <strong style="color: #D32F2F;">발주사 확인 필요:</strong> 실손보험금 수령액이 있으면 무조건 "청구완료"로 처리해도 되는지? 부분 청구 케이스는?
-        </div>
-      </div>
-    </li>
-    <li>
-      <div class="step-num">3</div>
-      <div class="step-content">
-        <div class="step-title">종합보험 보장 감지 (기본)</div>
-        <div class="step-desc">
-          심평원 진료내역의 상병코드(KCD)와 진료구분으로 종합보험 보장 항목 매칭:<br>
-          &middot; 입원 &rarr; "입원일당 보장 가능" 안내<br>
-          &middot; 상병코드 C(암), I6(뇌), I2(심장) &rarr; "진단금 보장 가능" 안내<br>
-          &middot; 수술 기록 &rarr; "수술비 보장 가능" 안내<br>
-          <br>
-          <strong style="color: #D32F2F;">발주사 확인 필요:</strong><br>
-          &middot; 종합보험에서 주로 청구 가능한 보장항목이 뭐가 있는지?<br>
-          &middot; 상병코드 &harr; 보장항목 매칭 기준을 알려주시면 로직 구현 가능<br>
-          &middot; 정확한 금액 계산이 필요한지, 아니면 "청구 가능성 있음" 정도 안내로 충분한지?
-        </div>
-      </div>
-    </li>
-  </ul>
-</div>
-
-<!-- 사용 가능한 전체 데이터 요약 -->
+<!-- 활용 가능 데이터 요약 -->
 <div class="section">
   <div class="section-title">활용 가능한 전체 데이터 요약</div>
   <div class="section-desc">현재 가져올 수 있는 모든 날것(raw) 데이터 목록</div>
@@ -537,11 +498,353 @@
   </table>
 </div>
 
+</div><!-- /tab1 -->
+
+
+<!-- ==================== TAB 2: 청구 여부 확인 조사 ==================== -->
+<div id="tab2" class="tab-content">
+
+<div class="section">
+  <div class="section-title">조사 배경</div>
+  <div class="section-desc">2026.12.21 — "보험금을 이미 청구했는지 시스템에서 확인할 수 있는가?" 에 대한 기술 조사</div>
+
+  <div class="callout callout">
+    현재 숨은보험금 기능은 진료내역에서 추정 금액을 보여주지만, <strong>이미 청구한 건도 함께 표시</strong>되는 문제가 있습니다.<br>
+    이를 해결하기 위해 외부 API에서 보험금 지급 여부를 가져올 수 있는지 5가지 방법을 조사했습니다.
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-title">조사 결과 — 5가지 항목</div>
+
+  <div class="verdict">
+    <div class="verdict-num">1</div>
+    <div class="verdict-body">
+      <span class="verdict-badge no">불가능</span>
+      <div class="verdict-q">CODEF를 통해 보험사별 보험금 청구·지급내역을 추가 수집할 수 있는가?</div>
+      <div class="verdict-a">
+        CODEF 보험 API(Credit4U)는 <strong>"계약 조회"만 가능</strong>합니다.<br>
+        "보험금 청구 이력"이나 "지급 내역"을 조회하는 API는 CODEF에 존재하지 않습니다.<br>
+        보험금 지급 데이터는 각 보험사 내부 시스템에만 있고, 외부 API로 제공하지 않습니다.
+      </div>
+    </div>
+  </div>
+
+  <div class="verdict">
+    <div class="verdict-num">2</div>
+    <div class="verdict-body">
+      <span class="verdict-badge no">불가능</span>
+      <div class="verdict-q">신용정보원에서 보험금 지급 관련 데이터를 추가로 제공받을 수 있는가?</div>
+      <div class="verdict-a">
+        한국신용정보원은 보험금 지급 데이터를 <strong>외부에 공개하지 않습니다.</strong><br>
+        금융기관 간 내부 정보 공유 목적으로만 사용되며, 일반 사업자가 API로 조회할 수 없습니다.
+      </div>
+    </div>
+  </div>
+
+  <div class="verdict">
+    <div class="verdict-num">3</div>
+    <div class="verdict-body">
+      <span class="verdict-badge partial">부분적 가능</span>
+      <div class="verdict-q">현재 국세청 API의 실손보험금 수령액을 분석에 활용할 수 있는가?</div>
+      <div class="verdict-a">
+        현재 사용 중인 국세청 연말정산 간소화 API에 "실손보험금 수령액" 항목이 포함되어 있어, <strong>전년도에 받은 실손보험금 총액</strong>을 확인할 수 있습니다.<br><br>
+        <strong>한계점:</strong><br>
+        &middot; <strong>전년도 연간 합산</strong> 금액만 나옴 (올해 청구한 건은 내년에 반영)<br>
+        &middot; 보험사별·건별 구분 불가<br>
+        &middot; 실손보험금만 해당 — 진단비·수술비 등 정액 보험금은 포함 안 됨
+      </div>
+    </div>
+  </div>
+
+  <div class="verdict">
+    <div class="verdict-num">4</div>
+    <div class="verdict-body">
+      <span class="verdict-badge hard">기술적 가능 / 비용 큼</span>
+      <div class="verdict-q">고객이 보험금 지급내역서를 등록하면 AI가 자동으로 진료기록과 매칭할 수 있는가?</div>
+      <div class="verdict-a">
+        기술적으로는 가능하지만, 보험사마다 지급내역서 양식이 달라 <strong>범용 OCR + AI 모델 별도 개발</strong>이 필요합니다.<br>
+        외부 AI/OCR 서비스 비용이 발생하며, 개발 공수 대비 ROI가 낮습니다.
+      </div>
+    </div>
+  </div>
+
+  <div class="verdict">
+    <div class="verdict-num">5</div>
+    <div class="verdict-body">
+      <span class="verdict-badge no">불가능</span>
+      <div class="verdict-q">동일한 사고에 대해 실손·진단비·수술비 등 담보별로 지급 여부를 구별할 수 있는가?</div>
+      <div class="verdict-a">
+        진료내역(심평원)으로 "어떤 치료를 받았는지"는 알 수 있지만,<br>
+        <strong>"어떤 담보로 청구했는지, 지급받았는지"는 보험사 내부 데이터</strong>로 외부 API로 조회할 수 없습니다.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 뱅크다이어리 비교 -->
+<div class="section">
+  <div class="section-title">참고: 뱅크다이어리는 어떻게 하고 있나?</div>
+  <div class="section-desc">실제 뱅크다이어리 서비스 39장 스크린샷 분석 결과</div>
+
+  <div class="callout-blue callout">
+    <strong>결론: 뱅크다이어리도 청구 여부를 자동으로 확인하지 못합니다.</strong><br>
+    우리와 동일한 데이터(심평원 + 국세청)를 사용하며, 추정 금액만 보여준 뒤 <strong>손해사정사(전문가)가 직접 확인하고 대리 청구</strong>하는 구조입니다.
+  </div>
+
+  <table class="compare-table">
+    <tr><th></th><th>뱅크다이어리</th><th>보험ON (현재)</th></tr>
+    <tr>
+      <td>데이터 소스</td>
+      <td>심평원 + 국세청 (CODEF)</td>
+      <td>심평원 + 국세청 (CODEF)</td>
+    </tr>
+    <tr>
+      <td>인증 방식</td>
+      <td>카카오 간편인증 1회</td>
+      <td>간편인증 1회</td>
+    </tr>
+    <tr>
+      <td>청구 여부 확인</td>
+      <td>자동 확인 불가</td>
+      <td>자동 확인 불가</td>
+    </tr>
+    <tr>
+      <td>결과 형태</td>
+      <td>총 추정 금액만 표시</td>
+      <td>진료건별 추정 금액 표시</td>
+    </tr>
+    <tr class="highlight-row">
+      <td>청구 처리</td>
+      <td>손해사정사가 대리 청구<br>(서류발급 대행비 ~20만원)</td>
+      <td><strong>설계사가 직접 청구 지원</strong><br>(추가 비용 없음)</td>
+    </tr>
+  </table>
+
+  <div class="flow-box">
+    <div class="flow-step">약관 동의</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step active">카카오 인증</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step active">심평원+국세청 조회</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step">추정 금액 표시</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step" style="background:#FFF3E0; border-color:#FFB300;">전문가 연결<br>(사람이 확인)</div>
+  </div>
+</div>
+
+</div><!-- /tab2 -->
+
+
+<!-- ==================== TAB 3: 개선 방향 제안 ==================== -->
+<div id="tab3" class="tab-content">
+
+<div class="section">
+  <div class="section-title">방향 전환 제안</div>
+  <div class="section-desc">"지급 여부 확인" 대신 "청구 가능성이 있는 보험금 찾기"</div>
+
+  <div class="callout-green callout">
+    <strong>핵심:</strong> 보험금 지급 여부를 외부 API로 자동 확인하는 것은 현재 기술적으로 불가능합니다.<br>
+    대신, 진료내역과 보험계약을 매칭하여 <strong>"이런 보험금을 청구할 수 있습니다"</strong>라고 안내하고,<br>
+    고객이 직접 청구 여부를 선택하는 방식이 현실적인 최선입니다.
+  </div>
+</div>
+
+<!-- 제안 플로우 -->
+<div class="section">
+  <div class="section-title">제안하는 서비스 플로우</div>
+
+  <div class="flow-box">
+    <div class="flow-step active">진료내역 조회</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step active">보험계약 매칭</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step active">청구 가능 담보 표시</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step" style="background:#1565C0; color:#fff; border-color:#1565C0;">고객 선택</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step active">설계사 청구 지원</div>
+  </div>
+
+  <h3>STEP 1 — 진료내역 + 보험계약 자동 매칭</h3>
+  <p style="font-size:14px; color:#444; margin-bottom:16px;">
+    심평원 진료내역의 상병코드, 진료구분(입원/통원), 수술 여부를 고객의 보험계약과 대조하여<br>
+    <strong>진료건별로 "청구 가능한 담보"와 "예상 보험금"</strong>을 보여줍니다.
+  </p>
+
+  <table>
+    <tr><th>진료내역</th><th>청구 가능 담보</th><th style="text-align:right;">예상 보험금</th></tr>
+    <tr><td>2026.10.12 골절 진단</td><td>골절진단비</td><td style="text-align:right;">30만원</td></tr>
+    <tr><td>2026.10.13 골절 수술</td><td>상해수술비</td><td style="text-align:right;">50만원</td></tr>
+    <tr><td>5일간 입원</td><td>입원일당</td><td style="text-align:right;">15만원</td></tr>
+    <tr style="font-weight:700; background:#FFF8E1;"><td>합계</td><td></td><td style="text-align:right;">95만원</td></tr>
+  </table>
+
+  <h3>STEP 2 — 고객이 청구 여부 선택</h3>
+  <p style="font-size:14px; color:#444; margin-bottom:16px;">
+    각 항목에 대해 고객이 직접 상태를 선택합니다:
+  </p>
+
+  <table>
+    <tr><th>선택지</th><th>의미</th><th>후속 조치</th></tr>
+    <tr>
+      <td style="font-weight:600;">1. 이미 받았나요?</td>
+      <td>이미 보험금을 수령한 건</td>
+      <td>목록에서 제외</td>
+    </tr>
+    <tr>
+      <td style="font-weight:600;">2. 일부만 받았나요?</td>
+      <td>부분 지급된 건</td>
+      <td>추가 청구 가능 여부 설계사 확인</td>
+    </tr>
+    <tr>
+      <td style="font-weight:600;">3. 아직 청구하지 않았나요?</td>
+      <td>미청구 건</td>
+      <td>청구 프로세스 진행</td>
+    </tr>
+    <tr>
+      <td style="font-weight:600;">4. 기억이 나질 않아요</td>
+      <td>확인 필요</td>
+      <td>설계사가 확인 후 안내</td>
+    </tr>
+  </table>
+
+  <h3>STEP 3 — 설계사가 청구 지원</h3>
+  <p style="font-size:14px; color:#444;">
+    미청구 건(3번) + 확인 필요 건(4번)을 설계사에게 전달하여, 설계사가 보험ON 앱으로 직접 청구를 지원합니다.
+  </p>
+</div>
+
+<!-- 뱅크다이어리 대비 차별점 -->
+<div class="section">
+  <div class="section-title">뱅크다이어리 대비 차별점</div>
+
+  <table class="compare-table">
+    <tr><th></th><th>뱅크다이어리</th><th>보험ON (제안)</th></tr>
+    <tr>
+      <td>결과 표시</td>
+      <td>총 추정 금액만</td>
+      <td><strong>진료건별 담보 매칭 + 개별 금액</strong></td>
+    </tr>
+    <tr>
+      <td>청구 여부 확인</td>
+      <td>전문가가 사후 확인</td>
+      <td><strong>고객이 사전 선택 (4지선다)</strong></td>
+    </tr>
+    <tr>
+      <td>청구 처리</td>
+      <td>손해사정사 대리 청구</td>
+      <td><strong>담당 설계사가 직접 지원</strong></td>
+    </tr>
+    <tr>
+      <td>비용</td>
+      <td>서류발급 대행비 ~20만원</td>
+      <td><strong>무료 (설계사 서비스)</strong></td>
+    </tr>
+    <tr>
+      <td>고객 관계</td>
+      <td>1회성 (외부 전문가)</td>
+      <td><strong>지속적 (담당 설계사)</strong></td>
+    </tr>
+  </table>
+</div>
+
+<!-- 개발에 필요한 정보 -->
+<div class="section">
+  <div class="section-title" style="color: #D32F2F;">개발을 위해 필요한 정보 (발주사 확인 요청)</div>
+  <div class="section-desc">아래 3가지 기준을 정해주시면 개발 진행이 가능합니다</div>
+
+  <div class="need-item">
+    <div class="need-num">1</div>
+    <div class="need-body">
+      <div class="need-title">취급할 담보 종류 목록</div>
+      <div class="need-desc">
+        골절진단비, 상해수술비, 질병수술비, 입원일당, 통원의료비 등 — 어디까지 범위로 할지 확정 필요<br>
+        (예시: 실손의료비, 골절진단비, 상해수술비, 질병수술비, 입원일당, 통원일당, 암진단비, 뇌/심장 진단비)
+      </div>
+    </div>
+  </div>
+
+  <div class="need-item">
+    <div class="need-num">2</div>
+    <div class="need-body">
+      <div class="need-title">진료 → 담보 매칭 기준</div>
+      <div class="need-desc">
+        어떤 진료가 어떤 담보에 해당하는지 기준표가 필요합니다.<br>
+        진료내역에서 알 수 있는 정보: 상병코드(KCD), 입원/통원, 수술 여부, 입원일수<br><br>
+        <strong>예시:</strong><br>
+        &middot; 상병코드 S~T (손상) + 수술 기록 → 상해수술비<br>
+        &middot; 상병코드 S52 (팔뼈 골절) → 골절진단비<br>
+        &middot; 입원 3일 이상 → 입원일당<br>
+        &middot; 상병코드 C (암) → 암진단비
+      </div>
+    </div>
+  </div>
+
+  <div class="need-item">
+    <div class="need-num">3</div>
+    <div class="need-body">
+      <div class="need-title">예상 보험금 산출 기준</div>
+      <div class="need-desc">
+        담보별 보험금 금액을 어떻게 표시할지 결정 필요<br><br>
+        <strong>방법 A)</strong> 대표 금액 고정 (예: 골절진단비 = 30만원, 상해수술비 = 50만원) — 간단하지만 정확도 낮음<br>
+        <strong>방법 B)</strong> 고객 계약 상세에서 가져옴 — 정확하지만 Credit4U 데이터에 담보별 금액이 있는지 확인 필요<br>
+        <strong>방법 C)</strong> 금액 없이 "청구 가능성 있음"만 표시 — 가장 간단, 설계사가 상세 안내
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 현재 분석 로직 -->
+<div class="section">
+  <div class="section-title" style="color: #888;">참고: 현재 분석 로직 (문제점)</div>
+
+  <div class="flow-box">
+    <div class="flow-step active">심평원 진료내역</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step active">본인부담금 추출</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step active">비율 계산</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-step active">결과 출력</div>
+  </div>
+
+  <table>
+    <tr><th>진료 구분</th><th>계산 방식</th><th>비고</th></tr>
+    <tr><td>입원</td><td>본인부담금 &times; 80%</td><td>본인부담금 &gt; 0 일 때만</td></tr>
+    <tr><td>통원</td><td>본인부담금 &times; 70%</td><td>본인부담금 &ge; 10,000원 일 때만</td></tr>
+  </table>
+
+  <div class="callout-red callout">
+    <strong>현재 로직의 문제점:</strong><br>
+    1. 실손보험 가입 여부를 확인하지 않음 &rarr; 실손 없는 고객도 결과가 나옴<br>
+    2. 이미 청구한 건을 걸러내지 않음 &rarr; 청구 완료된 건도 "미청구"로 표시<br>
+    3. 실손보험 세대별 환급률이 다른데 일률적으로 계산<br>
+    4. 종합보험(입원일당, 진단금, 수술비)은 아예 감지하지 않음<br>
+    5. 국세청 데이터(보험료, 실손수령액)를 저장만 하고 분석에 활용하지 않음
+  </div>
+</div>
+
+</div><!-- /tab3 -->
+
+
 <div class="footer">
-  보험ON 개발팀 · 2026.12.18 작성<br>
+  보험ON 개발팀 · 2026.12.18 작성 · 2026.12.21 조사 결과 추가<br>
   이 문서에 대한 의견이나 보험 도메인 로직 가이드를 보내주시면 개발에 반영하겠습니다.
 </div>
 
-</div>
+</div><!-- /container -->
+
+<script>
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-content').forEach(function(el) { el.classList.remove('active'); });
+  document.querySelectorAll('.tab-btn').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById(tabId).classList.add('active');
+  var idx = tabId === 'tab1' ? 0 : tabId === 'tab2' ? 1 : 2;
+  document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+  window.scrollTo(0, 0);
+}
+</script>
 </body>
 </html>
