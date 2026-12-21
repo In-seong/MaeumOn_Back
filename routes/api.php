@@ -451,7 +451,8 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
 
         // 팝업 공지 (활성 항목만, 지사 필터링)
         Route::get('/popup-notices/active', function () {
-            $agentBranchIds = auth()->user()->branches()->pluck('branch.branch_id')->toArray();
+            $agent = auth()->user()->agent;
+            $agentBranchIds = $agent ? $agent->branches()->pluck('branch.branch_id')->toArray() : [];
             $notices = \App\Models\PopupNotice::active()
                 ->where(function ($q) use ($agentBranchIds) {
                     $q->whereNull('branch_ids');
