@@ -150,14 +150,23 @@ class AdminPerformanceController extends Controller
                 ->whereIn('agent_id', $agentIds)
                 ->groupBy('agent_id')
                 ->pluck('cnt', 'agent_id');
+
+            $consultationCounts = DB::table('consultation')
+                ->selectRaw('assignee_id as agent_id, COUNT(*) as cnt')
+                ->where('assignee_type', 'AGENT')
+                ->whereBetween('consultation_date', [$startDate, $endDate])
+                ->whereIn('assignee_id', $agentIds)
+                ->groupBy('assignee_id')
+                ->pluck('cnt', 'agent_id');
         }
 
-        $agents->getCollection()->transform(function ($agent) use ($contractStats, $claimCounts, $corporateCounts) {
+        $agents->getCollection()->transform(function ($agent) use ($contractStats, $claimCounts, $corporateCounts, $consultationCounts) {
             $cs = $contractStats->get($agent->agent_id);
             $contractCount = $cs ? (int) $cs->contract_count : 0;
             $contractAmount = $cs ? (float) $cs->contract_amount : 0;
             $dbAssigned = (int) ($claimCounts->get($agent->agent_id) ?? 0)
                 + (int) ($corporateCounts->get($agent->agent_id) ?? 0);
+            $consultCount = (int) ($consultationCounts->get($agent->agent_id) ?? 0);
 
             return [
                 'agent_id' => $agent->agent_id,
@@ -165,7 +174,7 @@ class AdminPerformanceController extends Controller
                 'db_assigned_count' => $dbAssigned,
                 'contract_count' => $contractCount,
                 'contract_amount' => $contractAmount,
-                'consultation_count' => 0,
+                'consultation_count' => $consultCount,
                 'processing_rate' => $dbAssigned > 0
                     ? round(($contractCount / $dbAssigned) * 100, 1)
                     : 0,
@@ -293,6 +302,15 @@ class AdminPerformanceController extends Controller
             ->get()
             ->keyBy(fn ($r) => $r->year . '-' . $r->month);
 
+        $consultByMonth = DB::table('consultation')
+            ->selectRaw('YEAR(consultation_date) as year, MONTH(consultation_date) as month, COUNT(*) as cnt')
+            ->where('assignee_type', 'AGENT')
+            ->where('assignee_id', $id)
+            ->where('consultation_date', '>=', $twelveMonthsAgo)
+            ->groupByRaw('YEAR(consultation_date), MONTH(consultation_date)')
+            ->get()
+            ->keyBy(fn ($r) => $r->year . '-' . $r->month);
+
         $performances = [];
         for ($i = 0; $i < 12; $i++) {
             $date = $now->copy()->subMonths($i);
@@ -300,6 +318,7 @@ class AdminPerformanceController extends Controller
             $cs = $contractsByMonth->get($key);
             $cl = $claimByMonth->get($key);
             $co = $corporateByMonth->get($key);
+            $ct = $consultByMonth->get($key);
 
             $performances[] = [
                 'year' => $date->year,
@@ -307,7 +326,7 @@ class AdminPerformanceController extends Controller
                 'db_assigned_count' => ($cl ? (int) $cl->cnt : 0) + ($co ? (int) $co->cnt : 0),
                 'contract_count' => $cs ? (int) $cs->contract_count : 0,
                 'contract_amount' => $cs ? (float) $cs->contract_amount : 0,
-                'consultation_count' => 0,
+                'consultation_count' => $ct ? (int) $ct->cnt : 0,
             ];
         }
 
