@@ -451,11 +451,13 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
 
         // 팝업 공지 (활성 항목만, 지사 필터링)
         Route::get('/popup-notices/active', function () {
-            $branchId = auth()->user()->branch_id;
+            $agentBranchIds = auth()->user()->branches()->pluck('branch.branch_id')->toArray();
             $notices = \App\Models\PopupNotice::active()
-                ->where(function ($q) use ($branchId) {
-                    $q->whereNull('branch_ids')
-                      ->orWhereJsonContains('branch_ids', $branchId);
+                ->where(function ($q) use ($agentBranchIds) {
+                    $q->whereNull('branch_ids');
+                    foreach ($agentBranchIds as $bid) {
+                        $q->orWhereJsonContains('branch_ids', $bid);
+                    }
                 })
                 ->orderBy('sort_order')
                 ->get();
