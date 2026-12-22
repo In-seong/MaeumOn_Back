@@ -92,6 +92,13 @@ class AdminMeetingController extends Controller
             $query->where('customer_id', $request->input('customer_id'));
         }
 
+        if ($request->filled('date_from')) {
+            $query->where('meeting_datetime', '>=', $request->input('date_from') . ' 00:00:00');
+        }
+        if ($request->filled('date_to')) {
+            $query->where('meeting_datetime', '<=', $request->input('date_to') . ' 23:59:59');
+        }
+
         $meetings = $query->orderBy('customer_id')->orderBy('meeting_round')->get();
 
         $formatDt = fn ($v) => $v ? date('Y-m-d H:i', strtotime($v)) : '';
