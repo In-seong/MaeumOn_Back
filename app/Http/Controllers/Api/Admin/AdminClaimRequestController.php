@@ -734,7 +734,7 @@ class AdminClaimRequestController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $claimRequest->load(['hospital', 'matchedAgent', 'files']),
+            'data' => $claimRequest->load(['hospital', 'assignedAgent', 'files']),
             'message' => '청구 신청이 수정되었습니다.',
         ]);
     }
