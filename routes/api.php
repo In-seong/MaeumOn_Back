@@ -360,6 +360,7 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::put('/claim-requests/{id}/status', [AdminClaimRequestController::class, 'updateStatus']);
         Route::post('/claim-requests/{id}/files', [AdminClaimRequestController::class, 'addFiles']);
         Route::put('/claim-requests/{id}/recall', [AdminClaimRequestController::class, 'recall']);
+        Route::put('/claim-requests/{id}/update', [AdminClaimRequestController::class, 'update']);
         Route::delete('/claim-requests/{id}', [AdminClaimRequestController::class, 'destroy']);
 
         // CODEF API 사용량/정산

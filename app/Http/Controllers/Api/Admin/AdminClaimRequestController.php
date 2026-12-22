@@ -721,6 +721,24 @@ class AdminClaimRequestController extends Controller
         ]);
     }
 
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => 'sometimes|string|max:50',
+            'phone' => 'sometimes|string|max:20',
+            'memo' => 'nullable|string|max:1000',
+        ]);
+
+        $claimRequest = ClaimRequest::findOrFail($id);
+        $claimRequest->update($validated);
+
+        return response()->json([
+            'success' => true,
+            'data' => $claimRequest->load(['hospital', 'matchedAgent', 'files']),
+            'message' => '청구 신청이 수정되었습니다.',
+        ]);
+    }
+
     /**
      * 상태 변경
      */
