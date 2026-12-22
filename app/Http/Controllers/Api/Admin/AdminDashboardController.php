@@ -179,7 +179,7 @@ class AdminDashboardController extends Controller
             LEFT JOIN (
                 SELECT assigned_agent_id as agent_id, COUNT(*) as resident_count
                 FROM claim_request
-                WHERE source_type = 'resident' AND assigned_agent_id IS NOT NULL
+                WHERE assigned_agent_id IS NOT NULL
                 AND created_at BETWEEN ? AND ?
                 GROUP BY assigned_agent_id
             ) r ON a.agent_id = r.agent_id
