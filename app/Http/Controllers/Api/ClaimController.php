@@ -342,6 +342,8 @@ class ClaimController extends Controller
      */
     public function sendFax(Request $request, int $id): JsonResponse
     {
+        set_time_limit(120);
+
         $customerId = $request->user()->customer->customer_id;
 
         $claim = InsuranceClaim::where('customer_id', $customerId)->findOrFail($id);
