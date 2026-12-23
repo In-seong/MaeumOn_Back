@@ -1661,6 +1661,7 @@ FaxClientNC 연동용 테이블. **테이블명 반드시 대문자 유지**.
 | notes | text | YES | | NULL | |
 | nts_insurance_data | json | YES | | NULL | 국세청 연말정산간소화 보험료/의료비 원본 데이터 |
 | nts_fetched_at | datetime | YES | | NULL | 국세청 데이터 조회 완료 시각 |
+| hira_medical_data | json | YES | | NULL | 심평원 진료내역 CODEF 원본 데이터 (고객 미등록 시 보관, 등록 시 medical_record로 이관) |
 | auth_login_type_level | varchar(10) | YES | | NULL | 간편인증 방식 (1:카카오,2:PASS 등) |
 | auth_telecom | varchar(10) | YES | | NULL | 통신사 코드 |
 | created_at | timestamp | YES | | NULL | |

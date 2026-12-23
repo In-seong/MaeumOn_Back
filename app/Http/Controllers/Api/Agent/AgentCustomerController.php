@@ -9,6 +9,8 @@ use App\Models\Contract;
 use App\Models\Customer;
 use App\Models\Notification;
 use App\Models\PiiLog;
+use App\Models\UnclaimedSession;
+use App\Services\Codef\HiraMedicalInfoService;
 use App\Services\FcmService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -139,6 +141,8 @@ class AgentCustomerController extends Controller
             'agent_id' => $agentId,
             'is_active' => true,
         ]));
+
+        $this->linkUnclaimedMedicalData($customer, $agentId);
 
         $agent = $request->user()->agent;
         $this->notifyAdminsCustomerRegistered($agent->name ?? $agentId, $customer->name, $customer->customer_id);
@@ -476,6 +480,45 @@ class AgentCustomerController extends Controller
             app(FcmService::class)->sendToUsers('ADMIN', $adminIds, $title, $body, $fcmData);
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error('고객 등록 알림 FCM 발송 실패', ['error' => $e->getMessage()]);
+        }
+    }
+
+    private function linkUnclaimedMedicalData(Customer $customer, string $agentId): void
+    {
+        $phone = preg_replace('/\D/', '', $customer->phone ?? '');
+
+        $sessions = UnclaimedSession::where('agent_id', $agentId)
+            ->where('customer_name', $customer->name)
+            ->where('customer_phone', $phone)
+            ->whereNull('customer_id')
+            ->whereNotNull('hira_medical_data')
+            ->where('status', 'completed')
+            ->get();
+
+        if ($sessions->isEmpty()) {
+            return;
+        }
+
+        foreach ($sessions as $session) {
+            $session->update(['customer_id' => $customer->customer_id]);
+
+            $hiraData = $session->hira_medical_data;
+            if (!empty($hiraData['codef_data'])) {
+                try {
+                    app(HiraMedicalInfoService::class)->storeMedicalInfo(
+                        $customer->customer_id,
+                        $hiraData['codef_data'],
+                        $hiraData['start_date'],
+                        $hiraData['end_date']
+                    );
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::warning('숨은보험금 진료내역 자동 연동 실패', [
+                        'customer_id' => $customer->customer_id,
+                        'session_id' => $session->session_id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
         }
     }
 }

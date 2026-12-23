@@ -395,6 +395,16 @@ class AgentUnclaimedController extends Controller
                 'customer_id' => $customerId,
             ]);
 
+            if ($customerId && !empty($session->hira_medical_data['codef_data'])) {
+                $hiraData = $session->hira_medical_data;
+                $this->hiraService->storeMedicalInfo(
+                    $customerId,
+                    $hiraData['codef_data'],
+                    $hiraData['start_date'],
+                    $hiraData['end_date']
+                );
+            }
+
             return response()->json([
                 'success' => true,
                 'data' => $session->fresh()->load('results'),
@@ -716,6 +726,14 @@ class AgentUnclaimedController extends Controller
 
     private function storeMedicalResults(UnclaimedSession $session, array $codefData, string $startDate, string $endDate): void
     {
+        $session->update([
+            'hira_medical_data' => [
+                'codef_data' => $codefData,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+            ],
+        ]);
+
         if ($session->customer_id) {
             $this->hiraService->storeMedicalInfo($session->customer_id, $codefData, $startDate, $endDate);
         }

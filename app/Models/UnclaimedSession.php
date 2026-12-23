@@ -32,6 +32,7 @@ class UnclaimedSession extends Model
         'notes',
         'nts_insurance_data',
         'nts_fetched_at',
+        'hira_medical_data',
         'auth_login_type_level',
         'auth_telecom',
     ];
@@ -42,6 +43,7 @@ class UnclaimedSession extends Model
         'nts_fetched_at' => 'datetime',
         'total_unclaimed_amount' => 'decimal:2',
         'nts_insurance_data' => 'array',
+        'hira_medical_data' => 'array',
     ];
 
     protected $hidden = [
