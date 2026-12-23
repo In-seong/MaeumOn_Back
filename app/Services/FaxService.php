@@ -14,13 +14,24 @@ class FaxService
     protected string $pwd;
     protected string $fromNumber;
     protected string $faxUrl;
+    protected SolapiFaxService $solapiFaxService;
 
-    public function __construct()
+    // 솔라피로 발송할 보험사 ID 목록 (비즈모아 호환 불가)
+    private const SOLAPI_COMPANY_IDS = [6]; // 6 = AIG손보
+
+    public function __construct(SolapiFaxService $solapiFaxService)
     {
         $this->uid = config('bizmoa.uid');
         $this->pwd = config('bizmoa.pwd');
         $this->fromNumber = config('bizmoa.from_number');
         $this->faxUrl = config('bizmoa.fax_url');
+        $this->solapiFaxService = $solapiFaxService;
+    }
+
+    private function shouldUseSolapi(InsuranceClaim $claim): bool
+    {
+        $companyId = $claim->claimForm?->insuranceCompany?->company_id;
+        return in_array($companyId, self::SOLAPI_COMPANY_IDS, true);
     }
 
     /**
@@ -50,11 +61,15 @@ class FaxService
         try {
             $pdfContent = Storage::disk('s3')->get($claim->generated_pdf_path);
         } catch (\Exception $e) {
-            Log::error('BizMoaShot: S3 PDF 다운로드 실패', [
+            Log::error('FaxService: S3 PDF 다운로드 실패', [
                 'claim_id' => $claim->claim_id,
                 'error' => $e->getMessage(),
             ]);
             return ['success' => false, 'message' => '팩스 발송 파일 준비에 실패했습니다.'];
+        }
+
+        if ($this->shouldUseSolapi($claim)) {
+            return $this->solapiFaxService->sendFax($claim, $pdfContent, $targetFaxNumber);
         }
 
         return $this->sendFaxViaBizmoa($claim, $pdfContent, $targetFaxNumber, $insuranceCompany->company_name);
@@ -75,6 +90,10 @@ class FaxService
         }
 
         $targetFaxNumber = preg_replace('/[^0-9]/', '', $targetFaxNumber);
+
+        if ($this->shouldUseSolapi($claim)) {
+            return $this->solapiFaxService->sendFax($claim, $pdfBinary, $targetFaxNumber);
+        }
 
         return $this->sendFaxViaBizmoa($claim, $pdfBinary, $targetFaxNumber, $insuranceCompany->company_name);
     }
