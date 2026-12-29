@@ -126,6 +126,9 @@ Route::prefix('customer-auth')->group(function () {
 // 비즈모아샷 팩스 결과 콜백 (인증 불필요 — 비즈모아샷 서버에서 호출)
 Route::match(['get', 'post'], '/fax/callback', [FaxCallbackController::class, 'handleBizmoaCallback']);
 
+// Telnyx 팩스 웹훅 (인증 불필요 — Telnyx 서버에서 호출)
+Route::post('/fax/telnyx-webhook', [FaxCallbackController::class, 'handleTelnyxWebhook']);
+
 // 공개 API (인증 불필요)
 Route::get('/insurance-companies', [InsuranceCompanyController::class, 'publicIndex']);
 Route::get('/claim-forms', [ClaimFormController::class, 'publicIndex']);

@@ -15,23 +15,45 @@ class FaxService
     protected string $fromNumber;
     protected string $faxUrl;
     protected SolapiFaxService $solapiFaxService;
+    protected TelnyxFaxService $telnyxFaxService;
 
     // 솔라피로 발송할 보험사 ID 목록 (비즈모아 호환 불가)
     private const SOLAPI_COMPANY_IDS = [6]; // 6 = AIG손보
 
-    public function __construct(SolapiFaxService $solapiFaxService)
+    // Telnyx 사용 여부 (테스트 중에는 false, 검증 완료 후 true)
+    private const USE_TELNYX = false;
+
+    // Telnyx로 발송할 보험사 ID 목록 (단계적 전환용, USE_TELNYX=true일 때만 적용)
+    private const TELNYX_COMPANY_IDS = []; // 비어있으면 솔라피 대상 외 전체
+
+    public function __construct(SolapiFaxService $solapiFaxService, TelnyxFaxService $telnyxFaxService)
     {
         $this->uid = config('bizmoa.uid');
         $this->pwd = config('bizmoa.pwd');
         $this->fromNumber = config('bizmoa.from_number');
         $this->faxUrl = config('bizmoa.fax_url');
         $this->solapiFaxService = $solapiFaxService;
+        $this->telnyxFaxService = $telnyxFaxService;
     }
 
     private function shouldUseSolapi(InsuranceClaim $claim): bool
     {
         $companyId = $claim->claimForm?->insuranceCompany?->company_id;
         return in_array($companyId, self::SOLAPI_COMPANY_IDS, true);
+    }
+
+    private function shouldUseTelnyx(InsuranceClaim $claim): bool
+    {
+        if (!self::USE_TELNYX) {
+            return false;
+        }
+
+        if (empty(self::TELNYX_COMPANY_IDS)) {
+            return true;
+        }
+
+        $companyId = $claim->claimForm?->insuranceCompany?->company_id;
+        return in_array($companyId, self::TELNYX_COMPANY_IDS, true);
     }
 
     /**
@@ -72,6 +94,10 @@ class FaxService
             return $this->solapiFaxService->sendFax($claim, $pdfContent, $targetFaxNumber);
         }
 
+        if ($this->shouldUseTelnyx($claim)) {
+            return $this->sendWithTelnyxFallback($claim, $pdfContent, $targetFaxNumber, $insuranceCompany->company_name);
+        }
+
         return $this->sendFaxViaBizmoa($claim, $pdfContent, $targetFaxNumber, $insuranceCompany->company_name);
     }
 
@@ -95,7 +121,30 @@ class FaxService
             return $this->solapiFaxService->sendFax($claim, $pdfBinary, $targetFaxNumber);
         }
 
+        if ($this->shouldUseTelnyx($claim)) {
+            return $this->sendWithTelnyxFallback($claim, $pdfBinary, $targetFaxNumber, $insuranceCompany->company_name);
+        }
+
         return $this->sendFaxViaBizmoa($claim, $pdfBinary, $targetFaxNumber, $insuranceCompany->company_name);
+    }
+
+    /**
+     * Telnyx 발송 시도, 실패 시 비즈모아 fallback
+     */
+    private function sendWithTelnyxFallback(InsuranceClaim $claim, string $pdfBinary, string $toNumber, string $receiverName): array
+    {
+        $result = $this->telnyxFaxService->sendFax($claim, $pdfBinary, $toNumber);
+
+        if ($result['success']) {
+            return $result;
+        }
+
+        Log::warning('Telnyx 실패 → 비즈모아 fallback', [
+            'claim_id' => $claim->claim_id,
+            'telnyx_error' => $result['message'],
+        ]);
+
+        return $this->sendFaxViaBizmoa($claim, $pdfBinary, $toNumber, $receiverName);
     }
 
     /**
