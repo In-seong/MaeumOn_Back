@@ -9,7 +9,7 @@ class OcrService
 {
     private string $apiKey;
     private string $model = 'claude-haiku-5-5';
-    private int $maxTokens = 2048;
+    private int $maxTokens = 4096;
 
     private const EXTRACTION_PROMPT = <<<'PROMPT'
 이 이미지는 보험금 청구를 위해 제출된 의료 서류입니다.
@@ -51,6 +51,25 @@ PROMPT;
         }
 
         $base64 = base64_encode($imageData);
+        $isPdf = $mediaType === 'application/pdf';
+
+        $sourceBlock = $isPdf
+            ? [
+                'type' => 'document',
+                'source' => [
+                    'type' => 'base64',
+                    'media_type' => 'application/pdf',
+                    'data' => $base64,
+                ],
+            ]
+            : [
+                'type' => 'image',
+                'source' => [
+                    'type' => 'base64',
+                    'media_type' => $mediaType,
+                    'data' => $base64,
+                ],
+            ];
 
         $payload = [
             'model' => $this->model,
@@ -59,14 +78,7 @@ PROMPT;
                 [
                     'role' => 'user',
                     'content' => [
-                        [
-                            'type' => 'image',
-                            'source' => [
-                                'type' => 'base64',
-                                'media_type' => $mediaType,
-                                'data' => $base64,
-                            ],
-                        ],
+                        $sourceBlock,
                         [
                             'type' => 'text',
                             'text' => self::EXTRACTION_PROMPT,
@@ -162,6 +174,7 @@ PROMPT;
             'png' => 'image/png',
             'gif' => 'image/gif',
             'webp' => 'image/webp',
+            'pdf' => 'application/pdf',
             default => 'image/jpeg',
         };
     }

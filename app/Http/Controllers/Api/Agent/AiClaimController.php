@@ -21,12 +21,12 @@ class AiClaimController extends Controller
     {
         $request->validate([
             'files' => 'required|array|max:10',
-            'files.*' => 'required|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'files.*' => 'required|file|mimes:jpg,jpeg,png,webp,pdf|max:10240',
         ], [
             'files.required' => '이미지 파일을 첨부해주세요.',
             'files.max' => '한 번에 최대 10장까지 가능합니다.',
             'files.*.max' => '파일 크기는 10MB 이하여야 합니다.',
-            'files.*.mimes' => 'JPG, PNG, WebP 이미지만 지원합니다.',
+            'files.*.mimes' => 'JPG, PNG, WebP, PDF 파일만 지원합니다.',
         ]);
 
         $results = [];
