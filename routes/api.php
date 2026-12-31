@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\Agent\AgentScheduleController;
 use App\Http\Controllers\Api\Agent\AgentFcmTokenController;
 use App\Http\Controllers\Api\Agent\AgentMeetingController;
 use App\Http\Controllers\Api\Agent\AgentCorporateInquiryController;
+use App\Http\Controllers\Api\Agent\AiClaimController;
 use App\Http\Controllers\Api\Admin\AdminNotificationController;
 use App\Http\Controllers\Api\StandardFieldController;
 use App\Http\Controllers\Api\Admin\AdminConsentTemplateController;
@@ -558,6 +559,12 @@ Route::middleware(['auth:sanctum', 'account-active'])->group(function () {
         Route::delete('/batch-claims/{id}/draft', [AgentBatchClaimController::class, 'deleteDraft']);
         Route::get('/batch-claims/{id}', [AgentBatchClaimController::class, 'show']);
         Route::post('/batch-claims/{id}/send-fax', [AgentBatchClaimController::class, 'sendFax']);
+
+        // AI 간편 청구 (OCR)
+        Route::prefix('ai-claim')->group(function () {
+            Route::post('/ocr', [AiClaimController::class, 'ocr']);
+            Route::post('/ocr-from-url', [AiClaimController::class, 'ocrFromUrl']);
+        });
 
         // 일정/캘린더 (SFR-캘린더)
         Route::get('/schedules', [AgentScheduleController::class, 'index']);
