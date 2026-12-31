@@ -90,7 +90,7 @@ class TelnyxFaxService
 
             return [
                 'success' => false,
-                'message' => 'Telnyx 팩스 발송 실패: ' . $errorMessage,
+                'message' => '팩스 발송 요청이 실패했습니다. 잠시 후 다시 시도해주세요.',
             ];
 
         } catch (\Exception $e) {
@@ -101,7 +101,7 @@ class TelnyxFaxService
 
             return [
                 'success' => false,
-                'message' => 'Telnyx 팩스 발송 중 오류: ' . $e->getMessage(),
+                'message' => '팩스 발송 요청 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.',
             ];
         }
     }
