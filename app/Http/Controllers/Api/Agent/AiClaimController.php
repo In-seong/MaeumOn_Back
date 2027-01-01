@@ -28,32 +28,41 @@ class AiClaimController extends Controller
             'files.*.mimes' => 'JPG, PNG, WebP, PDF 파일만 지원합니다.',
         ]);
 
+        $files = $request->file('files');
+        $items = [];
+        $fileNames = [];
+
+        foreach ($files as $i => $file) {
+            $key = (string) $i;
+            $items[] = [
+                'key' => $key,
+                'data' => file_get_contents($file->getRealPath()),
+                'media_type' => $file->getMimeType() ?: 'image/jpeg',
+            ];
+            $fileNames[$key] = $file->getClientOriginalName();
+        }
+
+        $batchResults = $this->ocrService->extractBatch($items);
+
         $results = [];
-
-        foreach ($request->file('files') as $file) {
-            try {
-                $imageData = file_get_contents($file->getRealPath());
-                $mediaType = $file->getMimeType() ?: 'image/jpeg';
-
-                $extraction = $this->ocrService->extractFromImageData($imageData, $mediaType);
+        foreach ($items as $item) {
+            $key = $item['key'];
+            $br = $batchResults[$key] ?? ['success' => false, 'error' => '처리 결과 없음'];
+            if ($br['success']) {
                 $results[] = [
-                    'filename' => $file->getClientOriginalName(),
+                    'filename' => $fileNames[$key],
                     'success' => true,
-                    'fields' => $extraction['fields'],
+                    'fields' => $br['fields'],
                     'tokens' => [
-                        'input' => $extraction['input_tokens'],
-                        'output' => $extraction['output_tokens'],
+                        'input' => $br['input_tokens'] ?? 0,
+                        'output' => $br['output_tokens'] ?? 0,
                     ],
                 ];
-            } catch (\Throwable $e) {
-                Log::error('OCR file extraction failed', [
-                    'filename' => $file->getClientOriginalName(),
-                    'error' => $e->getMessage(),
-                ]);
+            } else {
                 $results[] = [
-                    'filename' => $file->getClientOriginalName(),
+                    'filename' => $fileNames[$key],
                     'success' => false,
-                    'error' => '이미지 분석에 실패했습니다.',
+                    'error' => $br['error'] ?? '이미지 분석에 실패했습니다.',
                 ];
             }
         }
@@ -75,29 +84,57 @@ class AiClaimController extends Controller
             'urls.max' => '한 번에 최대 10장까지 가능합니다.',
         ]);
 
-        $results = [];
+        $items = [];
+        $pathMap = [];
 
-        foreach ($request->input('urls') as $s3Path) {
+        foreach ($request->input('urls') as $i => $s3Path) {
+            $key = (string) $i;
             try {
-                $extraction = $this->ocrService->extractFromS3Path($s3Path);
+                $imageData = \Illuminate\Support\Facades\Storage::disk('s3')->get($s3Path);
+                if (!$imageData) {
+                    throw new \RuntimeException('파일을 찾을 수 없습니다.');
+                }
+                $ext = strtolower(pathinfo($s3Path, PATHINFO_EXTENSION));
+                $mediaType = match ($ext) {
+                    'png' => 'image/png',
+                    'gif' => 'image/gif',
+                    'webp' => 'image/webp',
+                    'pdf' => 'application/pdf',
+                    default => 'image/jpeg',
+                };
+                $items[] = [
+                    'key' => $key,
+                    'data' => $imageData,
+                    'media_type' => $mediaType,
+                ];
+                $pathMap[$key] = $s3Path;
+            } catch (\Throwable $e) {
+                Log::error('OCR S3 file load failed', ['path' => $s3Path, 'error' => $e->getMessage()]);
+                $pathMap[$key] = $s3Path;
+            }
+        }
+
+        $batchResults = !empty($items) ? $this->ocrService->extractBatch($items) : [];
+
+        $results = [];
+        foreach ($request->input('urls') as $i => $s3Path) {
+            $key = (string) $i;
+            $br = $batchResults[$key] ?? null;
+            if ($br && $br['success']) {
                 $results[] = [
                     'path' => $s3Path,
                     'success' => true,
-                    'fields' => $extraction['fields'],
+                    'fields' => $br['fields'],
                     'tokens' => [
-                        'input' => $extraction['input_tokens'],
-                        'output' => $extraction['output_tokens'],
+                        'input' => $br['input_tokens'] ?? 0,
+                        'output' => $br['output_tokens'] ?? 0,
                     ],
                 ];
-            } catch (\Throwable $e) {
-                Log::error('OCR S3 extraction failed', [
-                    'path' => $s3Path,
-                    'error' => $e->getMessage(),
-                ]);
+            } else {
                 $results[] = [
                     'path' => $s3Path,
                     'success' => false,
-                    'error' => '이미지 분석에 실패했습니다.',
+                    'error' => $br['error'] ?? '이미지 분석에 실패했습니다.',
                 ];
             }
         }

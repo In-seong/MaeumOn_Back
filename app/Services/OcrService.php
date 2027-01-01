@@ -50,6 +50,116 @@ PROMPT;
             throw new \RuntimeException('OCR 서비스가 설정되지 않았습니다.');
         }
 
+        $payload = $this->buildPayload($imageData, $mediaType);
+
+        $ch = curl_init('https://api.anthropic.com/v1/messages');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($payload),
+            CURLOPT_HTTPHEADER => $this->buildHeaders(),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 60,
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
+        curl_close($ch);
+
+        if ($error) {
+            Log::error('OCR API curl error', ['error' => $error]);
+            throw new \RuntimeException('AI 서비스 연결에 실패했습니다.');
+        }
+
+        return $this->parseResponse($response, $httpCode);
+    }
+
+    /**
+     * 여러 파일을 동시에 OCR 처리 (curl_multi)
+     * @param array<int, array{data: string, media_type: string, key: string}> $items
+     * @return array<string, array{success: bool, fields?: array, input_tokens?: int, output_tokens?: int, error?: string}>
+     */
+    public function extractBatch(array $items): array
+    {
+        if (empty($this->apiKey)) {
+            throw new \RuntimeException('OCR 서비스가 설정되지 않았습니다.');
+        }
+
+        if (empty($items)) {
+            return [];
+        }
+
+        $mh = curl_multi_init();
+        $handles = [];
+
+        foreach ($items as $item) {
+            $payload = $this->buildPayload($item['data'], $item['media_type']);
+            $ch = curl_init('https://api.anthropic.com/v1/messages');
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => json_encode($payload),
+                CURLOPT_HTTPHEADER => $this->buildHeaders(),
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 60,
+            ]);
+            curl_multi_add_handle($mh, $ch);
+            $handles[$item['key']] = $ch;
+        }
+
+        $running = null;
+        do {
+            curl_multi_exec($mh, $running);
+            if ($running > 0) {
+                curl_multi_select($mh, 1.0);
+            }
+        } while ($running > 0);
+
+        $results = [];
+        foreach ($handles as $key => $ch) {
+            $response = curl_multi_getcontent($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $error = curl_error($ch);
+            curl_multi_remove_handle($mh, $ch);
+            curl_close($ch);
+
+            if ($error) {
+                Log::error('OCR batch curl error', ['key' => $key, 'error' => $error]);
+                $results[$key] = ['success' => false, 'error' => 'AI 서비스 연결에 실패했습니다.'];
+                continue;
+            }
+
+            try {
+                $parsed = $this->parseResponse($response, $httpCode);
+                $results[$key] = [
+                    'success' => true,
+                    'fields' => $parsed['fields'],
+                    'input_tokens' => $parsed['input_tokens'],
+                    'output_tokens' => $parsed['output_tokens'],
+                ];
+            } catch (\Throwable $e) {
+                Log::error('OCR batch parse error', ['key' => $key, 'error' => $e->getMessage()]);
+                $results[$key] = ['success' => false, 'error' => '이미지 분석에 실패했습니다.'];
+            }
+        }
+
+        curl_multi_close($mh);
+
+        return $results;
+    }
+
+    public function extractFromS3Path(string $s3Path): array
+    {
+        $imageData = Storage::disk('s3')->get($s3Path);
+        if (!$imageData) {
+            throw new \RuntimeException('파일을 찾을 수 없습니다.');
+        }
+
+        $mediaType = $this->guessMediaType($s3Path);
+        return $this->extractFromImageData($imageData, $mediaType);
+    }
+
+    private function buildPayload(string $imageData, string $mediaType): array
+    {
         $base64 = base64_encode($imageData);
         $isPdf = $mediaType === 'application/pdf';
 
@@ -71,7 +181,7 @@ PROMPT;
                 ],
             ];
 
-        $payload = [
+        return [
             'model' => $this->model,
             'max_tokens' => $this->maxTokens,
             'messages' => [
@@ -87,30 +197,19 @@ PROMPT;
                 ],
             ],
         ];
+    }
 
-        $ch = curl_init('https://api.anthropic.com/v1/messages');
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => json_encode($payload),
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json',
-                'x-api-key: ' . $this->apiKey,
-                'anthropic-version: 2023-06-01',
-            ],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 60,
-        ]);
+    private function buildHeaders(): array
+    {
+        return [
+            'Content-Type: application/json',
+            'x-api-key: ' . $this->apiKey,
+            'anthropic-version: 2023-06-01',
+        ];
+    }
 
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error = curl_error($ch);
-        curl_close($ch);
-
-        if ($error) {
-            Log::error('OCR API curl error', ['error' => $error]);
-            throw new \RuntimeException('AI 서비스 연결에 실패했습니다.');
-        }
-
+    private function parseResponse(string $response, int $httpCode): array
+    {
         if ($httpCode !== 200) {
             Log::error('OCR API error', ['status' => $httpCode, 'response' => $response]);
             throw new \RuntimeException('AI 서비스 처리 중 오류가 발생했습니다.');
@@ -137,17 +236,6 @@ PROMPT;
             'input_tokens' => $usage['input_tokens'] ?? 0,
             'output_tokens' => $usage['output_tokens'] ?? 0,
         ];
-    }
-
-    public function extractFromS3Path(string $s3Path): array
-    {
-        $imageData = Storage::disk('s3')->get($s3Path);
-        if (!$imageData) {
-            throw new \RuntimeException('파일을 찾을 수 없습니다.');
-        }
-
-        $mediaType = $this->guessMediaType($s3Path);
-        return $this->extractFromImageData($imageData, $mediaType);
     }
 
     private function parseJson(string $text): array
